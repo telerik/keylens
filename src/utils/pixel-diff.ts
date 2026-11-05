@@ -33,3 +33,29 @@ export function hasVisiblePixelDiff(
   });
   return diffPixels >= MIN_DIFFERING_PIXELS;
 }
+
+/**
+ * Number of visibly differing pixels between two same-sized PNG screenshots,
+ * or `undefined` when their dimensions differ (not comparable).
+ */
+export function countDifferingPixels(
+  a: Buffer,
+  b: Buffer,
+  threshold = PIXEL_DIFF_THRESHOLD,
+): number | undefined {
+  const first = PNG.sync.read(a);
+  const second = PNG.sync.read(b);
+  if (first.width !== second.width || first.height !== second.height) {
+    return undefined;
+  }
+  return pixelmatch(
+    first.data,
+    second.data,
+    undefined,
+    first.width,
+    first.height,
+    {
+      threshold,
+    },
+  );
+}
