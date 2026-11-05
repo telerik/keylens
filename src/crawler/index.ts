@@ -34,6 +34,10 @@ import {
 } from "../utils/aria-orientation.js";
 import { classifyFocusChange } from "../utils/focus-style-diff.js";
 import { hasVisiblePixelDiff } from "../utils/pixel-diff.js";
+import {
+  probeFocusedElementPresence,
+  SETTLE_MOTION_SCRIPT,
+} from "./visual-probe.js";
 
 /** Shape returned by GET_FOCUSED_ELEMENT_INFO_SCRIPT inside the browser. */
 interface FocusedElementInfo {
@@ -441,6 +445,16 @@ export async function crawlPage(
       throwIfAborted(signal, "crawl", url);
       logger.warn(
         `Focus indicator pixel confirmation pass failed, continuing without it: ${(error as Error).message}`,
+      );
+    }
+
+    logger.info("Confirming focus obscuration via pixel probe...");
+    try {
+      await confirmObscuration(page, focusSequence, config, signal, url);
+    } catch (error) {
+      throwIfAborted(signal, "crawl", url);
+      logger.warn(
+        `Obscuration pixel probe failed, keeping style-based results: ${(error as Error).message}`,
       );
     }
 
@@ -1073,27 +1087,11 @@ function extractCapturedAssets(
 /** Max elements to re-verify via screenshot in the missing-focus-indicator confirmation pass. */
 const PIXEL_CONFIRMATION_MAX_ELEMENTS = 30;
 
+/** Cap on pixel-probed focus-not-obscured candidates (suspected violations first). */
+const OBSCURATION_PROBE_MAX_ELEMENTS = 60;
+
 /** Padding (px) around the live bounding box when clipping confirmation screenshots. */
 const PIXEL_CONFIRMATION_PADDING = 20;
-
-/**
- * Fast-forwards every CSS animation and transition to its end state before a
- * confirmation screenshot. A focus-triggered ring is then fully drawn, while
- * an ambient animation settles on the same frame in the focused and blurred
- * shots (no false diff). Web Animations API animations are finished too.
- */
-const SETTLE_MOTION_SCRIPT = `(() => {
-  if (!document.getElementById("__keylens_settle_motion")) {
-    const style = document.createElement("style");
-    style.id = "__keylens_settle_motion";
-    style.textContent =
-      "*, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; animation-fill-mode: forwards !important; transition-duration: 0s !important; transition-delay: 0s !important; }";
-    document.documentElement.appendChild(style);
-  }
-  for (const a of document.getAnimations()) {
-    try { a.finish(); } catch {}
-  }
-})()`;
 
 /**
  * Captures a screenshot of an element's *current* bounding box, scrolled into
@@ -1188,6 +1186,52 @@ async function confirmMissingFocusIndicators(
       logger.debug(
         `Focus indicator pixel confirmation failed for ${el.selector}`,
       );
+    }
+  }
+}
+
+/**
+ * Pixel-based authority for focus-not-obscured. The style/hit-test check made
+ * during the tab crawl is a cheap first pass; here each focused element is
+ * re-focused and probed by hiding it and comparing renderings (see
+ * `probeFocusedElementPresence`). A visible element is never obscured and a
+ * hidden one always is, whatever the covering mechanism. When pixels cannot
+ * decide (the element paints nothing of its own, or a capture failed) the
+ * style-based answer stands. Suspected violations are probed first so the cap
+ * never leaves a flagged element unconfirmed.
+ */
+async function confirmObscuration(
+  page: Page,
+  focusSequence: FocusedElement[],
+  config: KeylensConfig,
+  signal?: AbortSignal,
+  url?: string,
+): Promise<void> {
+  const ordered = [...focusSequence].sort(
+    (a, b) => Number(b.isObscured === true) - Number(a.isObscured === true),
+  );
+  const capped = ordered.slice(0, OBSCURATION_PROBE_MAX_ELEMENTS);
+  if (capped.length === 0) return;
+
+  await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
+
+  for (const el of capped) {
+    throwIfAborted(signal, "crawl", url);
+    try {
+      await page.locator(el.selector).first().focus({ timeout: 2000 });
+      await page.waitForTimeout(config.tabDelay);
+      // A selector that now resolves to a different element must not decide
+      // this element's verdict.
+      const sameElement = await page.evaluate(
+        `(() => document.activeElement && document.activeElement.tagName.toLowerCase() === ${JSON.stringify(el.tagName.toLowerCase())})()`,
+      );
+      if (!sameElement) continue;
+      const presence = await probeFocusedElementPresence(page);
+      if (presence === "visible") el.isObscured = false;
+      else if (presence === "hidden") el.isObscured = true;
+    } catch {
+      throwIfAborted(signal, "crawl", url);
+      logger.debug(`Obscuration probe failed for ${el.selector}`);
     }
   }
 }
@@ -1543,10 +1587,18 @@ async function crawlInteractions(
               managed: boolean;
             } | null)
           : null;
+        // Style checks miss visibility lost to covers or same-colour paint;
+        // only a definite "hidden" overrides them (indeterminate keeps them).
+        const pixelPresence =
+          focusState?.visible === true
+            ? await probeFocusedElementPresence(page)
+            : "indeterminate";
+        const focusVisible =
+          focusState?.visible === true && pixelPresence !== "hidden";
         const sameControl = focusAfter?.selector === element.selector;
-        const sameControlVisible = sameControl && focusState?.visible === true;
+        const sameControlVisible = sameControl && focusVisible;
         const validMovedFocus =
-          focusState?.visible === true &&
+          focusVisible &&
           (focusState.interactive === true || focusState.managed === true);
         const status =
           sameControlVisible || (!sameControl && validMovedFocus)

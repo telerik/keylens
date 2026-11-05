@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      body {
+        margin: 0;
+        background: #fff;
+        font: 16px sans-serif;
+      }
+      button {
+        margin: 30px;
+        padding: 10px 20px;
+      }
+      button.on {
+        background: #036;
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="b">Toggle theme</button>
+    <script>
+      b.addEventListener("click", () => b.classList.add("on"));
+    </script>
+  </body>
+</html>

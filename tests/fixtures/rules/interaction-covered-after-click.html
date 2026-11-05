@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      body {
+        margin: 0;
+        background: #fff;
+        font: 16px sans-serif;
+      }
+      button {
+        margin: 30px;
+        padding: 10px 20px;
+      }
+      #c {
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        z-index: 10;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="b">Open panel</button>
+    <script>
+      b.addEventListener("click", () => {
+        const d = document.createElement("div");
+        d.id = "c";
+        document.body.appendChild(d);
+      });
+    </script>
+  </body>
+</html>
