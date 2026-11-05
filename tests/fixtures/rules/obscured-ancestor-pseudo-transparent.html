@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      a,
+      button {
+        margin: 6px;
+        padding: 8px 16px;
+        display: inline-block;
+      }
+      .wrap {
+        position: absolute;
+        left: 40px;
+        top: 40px;
+        width: 240px;
+        height: 80px;
+      }
+      .wrap::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+      }
+      #t {
+        position: absolute;
+        left: 20px;
+        top: 20px;
+        z-index: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap"><button id="t">Visible</button></div>
+  </body>
+</html>
