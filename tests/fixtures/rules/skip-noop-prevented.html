@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      a,
+      button {
+        margin: 6px;
+        padding: 8px 16px;
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <a id="skip" href="#main">Skip to main content</a>
+    <nav><a href="#x">Nav 1</a></nav>
+    <main id="main" tabindex="-1"><button id="m">Main button</button></main>
+    <script>
+      document
+        .getElementById("skip")
+        .addEventListener("click", (e) => e.preventDefault());
+    </script>
+  </body>
+</html>

@@ -626,8 +626,55 @@ async function testSkipLink(
     if (!isSkipLink) continue;
 
     // Found a skip link — press Enter and check where focus moves
+    await page.evaluate(
+      `(() => { window.__keylensSkipEl = document.activeElement; })()`,
+    );
     await page.keyboard.press("Enter");
     await page.waitForTimeout(tabDelay * 2);
+
+    // A native fragment jump to a non-focusable target leaves focus on the
+    // link (or resets it to body) but moves the sequential-focus start point to the target, so the
+    // next Tab must land inside it. A prevented/no-op jump does not.
+    const focusNotMoved = (await page.evaluate(`(() => {
+      const a = document.activeElement;
+      return a === window.__keylensSkipEl || !a || a === document.body || a === document.documentElement;
+    })()`)) as boolean;
+    let tabLandsInTarget: string | null | undefined;
+    if (focusNotMoved) {
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(tabDelay);
+      tabLandsInTarget = (await page.evaluate(`(() => {
+        const link = window.__keylensSkipEl;
+        const active = document.activeElement;
+        if (!active || active === document.body || active === link) return null;
+        let target = null;
+        const href = link && link.getAttribute && link.getAttribute('href');
+        if (href && href.length > 1 && href[0] === '#') {
+          try { target = document.getElementById(decodeURIComponent(href.slice(1))); } catch (e) { target = null; }
+        }
+        if (target) return target.contains(active) ? (target.id ? '#' + target.id : target.tagName.toLowerCase()) + ' (child)' : null;
+        const mainSelectors = ${JSON.stringify(MAIN_CONTENT_SELECTORS)};
+        for (const sel of mainSelectors) {
+          const main = document.querySelector(sel);
+          if (main && main.contains(active)) return sel + ' (child)';
+        }
+        return null;
+      })()`)) as string | null;
+    }
+    await page.evaluate(`(() => { delete window.__keylensSkipEl; })()`);
+    if (focusNotMoved) {
+      await resetSequentialFocus(page, tabDelay);
+      return {
+        found: true,
+        element: {
+          selector: elementInfo.selector,
+          accessibleName: elementInfo.accessibleName,
+          outerHTML: elementInfo.outerHTML,
+        },
+        functionWorks: tabLandsInTarget != null,
+        focusTarget: tabLandsInTarget ?? undefined,
+      };
+    }
 
     // Check if focus moved to a main content target
     const focusTarget = (await page.evaluate(`(() => {
@@ -856,9 +903,44 @@ async function crawlTabOrder(
         if (rect.width === 0 || rect.height === 0) return false;
         const centerX = rect.x + rect.width / 2;
         const centerY = rect.y + rect.height / 2;
-        const topEl = document.elementFromPoint(centerX, centerY);
-        if (!topEl) return false;
-        return topEl !== el && !el.contains(topEl) && !topEl.contains(el);
+        const list = document.elementsFromPoint(centerX, centerY);
+        if (!list.length) return false;
+        const alpha = (c) => {
+          const m = /rgba?\\(([^)]+)\\)/.exec(c);
+          if (!m) return c && c !== 'transparent' ? 1 : 0;
+          const parts = m[1].split(/[ ,\\/]+/).filter(Boolean);
+          return parts.length > 3 ? parseFloat(parts[3]) : 1;
+        };
+        const paints = (node, pseudo) => {
+          const cs = getComputedStyle(node, pseudo || null);
+          if (pseudo && (cs.content === 'none' || cs.content === 'normal')) return false;
+          if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+          if (parseFloat(cs.opacity) < 0.1) return false;
+          if (alpha(cs.backgroundColor) > 0.1) return true;
+          if (cs.backgroundImage !== 'none') return true;
+          if (cs.backdropFilter && cs.backdropFilter !== 'none') return true;
+          if (cs.boxShadow && cs.boxShadow !== 'none') return true;
+          for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+            if (parseFloat(cs['border' + side + 'Width']) > 0 && cs['border' + side + 'Style'] !== 'none' && alpha(cs['border' + side + 'Color']) > 0.1) return true;
+          }
+          if (pseudo) return cs.content !== '""' && cs.content !== "''";
+          if (['IMG', 'SVG', 'CANVAS', 'VIDEO', 'PICTURE', 'IFRAME', 'OBJECT', 'EMBED'].includes(node.tagName.toUpperCase())) return true;
+          for (const n of node.childNodes) {
+            if (n.nodeType === 3 && n.textContent.trim()) return true;
+          }
+          return false;
+        };
+        const reached = list.findIndex((e) => e === el || el.contains(e));
+        const end = reached === -1 ? list.length : reached;
+        for (let i = 0; i < end; i++) {
+          const e = list[i];
+          if (e.contains(el)) {
+            if (paints(e, '::before') || paints(e, '::after')) return true;
+            continue;
+          }
+          if (paints(e) || paints(e, '::before') || paints(e, '::after')) return true;
+        }
+        return false;
       })()`);
     } catch {
       throwIfAborted(signal, "crawl", url);

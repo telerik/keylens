@@ -205,10 +205,32 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     });
   });
 
+  describe("skip-link native fragment behaviour", () => {
+    it.each([
+      ["skip-native-fragment-nonfocusable", "passed"],
+      ["skip-noop-prevented", "failed"],
+      ["skip-noop-prevented-nonfocusable", "failed"],
+    ])("%s -> %s", async (name, expected) => {
+      const report = await run(name);
+      expect(status(report, "skip-link")).toBe(expected);
+    });
+  });
+
   describe("focus-not-obscured", () => {
     it("flags a control covered by an overlay", async () => {
       const report = await run("obscured");
       expect(status(report, "focus-not-obscured")).toBe("failed");
+    });
+
+    it.each([
+      ["obscured-cover-with-text", "failed"],
+      ["obscured-ancestor-pseudo-cover", "failed"],
+      ["obscured-transparent-cover", "passed"],
+      ["obscured-ancestor-pseudo-behind", "passed"],
+      ["obscured-ancestor-pseudo-transparent", "passed"],
+    ])("%s -> %s", async (name, expected) => {
+      const report = await run(name);
+      expect(status(report, "focus-not-obscured")).toBe(expected);
     });
   });
 
