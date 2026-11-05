@@ -226,6 +226,9 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
       ["obscured-cover-with-text", "failed"],
       ["obscured-ancestor-pseudo-cover", "failed"],
       ["obscured-transparent-cover", "passed"],
+      ["obscured-pointer-events-none-cover", "failed"],
+      ["obscured-pointer-events-none-transparent", "passed"],
+      ["obscured-pointer-events-none-behind", "passed"],
       ["obscured-ancestor-pseudo-behind", "passed"],
       ["obscured-ancestor-pseudo-transparent", "passed"],
     ])("%s -> %s", async (name, expected) => {
@@ -265,6 +268,11 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
 
     it("tests input type=submit and flags a self-destroying handler", async () => {
       const report = await run("interaction-submit-input-destroyed", true);
+      expect(status(report, "focus-after-interaction")).toBe("failed");
+    });
+
+    it("flags a control that removes itself on click", async () => {
+      const report = await run("interaction-removed-button", true);
       expect(status(report, "focus-after-interaction")).toBe("failed");
     });
 

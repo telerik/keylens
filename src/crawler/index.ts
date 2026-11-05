@@ -898,7 +898,16 @@ async function crawlTabOrder(
         if (rect.width === 0 || rect.height === 0) return false;
         const centerX = rect.x + rect.width / 2;
         const centerY = rect.y + rect.height / 2;
-        const list = document.elementsFromPoint(centerX, centerY);
+        // pointer-events:none overlays are skipped by hit-testing but still paint
+        const probe = document.createElement('style');
+        probe.textContent = '*,*::before,*::after{pointer-events:auto !important}';
+        document.documentElement.appendChild(probe);
+        let list;
+        try {
+          list = document.elementsFromPoint(centerX, centerY);
+        } finally {
+          probe.remove();
+        }
         if (!list.length) return false;
         const alpha = (c) => {
           const m = /rgba?\\(([^)]+)\\)/.exec(c);
