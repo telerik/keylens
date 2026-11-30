@@ -143,8 +143,10 @@ function buildBaseReport(
       totalInteractiveElements: crawlResult.interactiveElements.length,
       unreachedElements: getUnreachedInteractiveElements(
         crawlResult.interactiveElements,
+        { truncatedByLimit: crawlResult.truncatedByLimit },
       ).length,
       cycleCompleted: crawlResult.cycleCompleted,
+      truncatedByLimit: crawlResult.truncatedByLimit,
       duration: crawlResult.crawlDuration,
       interactions: crawlResult.interactionSummary,
       prepare: crawlResult.prepare,

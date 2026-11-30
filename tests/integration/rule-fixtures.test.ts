@@ -51,6 +51,52 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
   const status = (report: AuditReport, ruleId: string) =>
     report.rules.find((r) => r.ruleId === ruleId)?.status;
 
+  describe("unreachable-elements false alarms", () => {
+    it.each([
+      ["fp-aria-disabled-custom", "passed"],
+      ["fp-combobox-activedescendant", "passed"],
+      ["fp-static-table-headers", "passed"],
+      ["fp-spinbutton-helpers", "passed"],
+      ["fp-modal-dialog-open", "passed"],
+      ["fp-many-links", "passed"],
+      ["fp-control-plain-unreachable-div", "failed"],
+      ["fp-control-tabindex-minus-one-button", "failed"],
+      ["fp-control-grid-header", "failed"],
+      ["fp-control-activedescendant-neighbour", "failed"],
+      ["fp-control-nonmodal-dialog", "failed"],
+      ["fp-many-links-with-real-unreachable", "failed"],
+    ])("%s -> %s", async (name, expected) => {
+      const report = await run(name);
+      expect(status(report, "unreachable-elements")).toBe(expected);
+    });
+
+    it("does not report a Tab-limit stop as a possible trap", async () => {
+      const report = await run("fp-many-links");
+      expect(report.crawl.truncatedByLimit).toBe(true);
+      expect(status(report, "keyboard-trap")).toBe("passed");
+    });
+  });
+
+  describe("crawl early exit", () => {
+    it("ends quickly on a page with nothing focusable", async () => {
+      const started = Date.now();
+      const report = await run("no-focusable-elements");
+      expect(Date.now() - started).toBeLessThan(15_000);
+      expect(report.crawl.totalFocusableElements).toBe(0);
+      expect(report.crawl.cycleCompleted).toBe(true);
+      expect(status(report, "keyboard-trap")).toBe("passed");
+    });
+
+    it("stops a single-element trap after a few presses and reports it once", async () => {
+      const report = await run("first-control-trap");
+      expect(report.focusSequence?.length ?? 0).toBeLessThanOrEqual(6);
+      const rule = report.rules.find((r) => r.ruleId === "keyboard-trap")!;
+      expect(
+        rule.violations.filter((v) => v.severity === "error"),
+      ).toHaveLength(1);
+    });
+  });
+
   describe("keyboard-trap", () => {
     it.each(["first-control-trap", "mid-page-trap", "last-element-trap"])(
       "fails for %s",

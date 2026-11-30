@@ -357,14 +357,8 @@ export async function crawlPage(
 
     // Crawl the tab order
     logger.info("Crawling tab order...");
-    const { focusSequence, cycleCompleted } = await crawlTabOrder(
-      page,
-      config,
-      signal,
-      url,
-      onEvent,
-      eventStartedAt,
-    );
+    const { focusSequence, cycleCompleted, truncatedByLimit } =
+      await crawlTabOrder(page, config, signal, url, onEvent, eventStartedAt);
     logger.debug(
       `Recorded ${focusSequence.length} focused elements, cycle completed: ${cycleCompleted}`,
     );
@@ -486,6 +480,7 @@ export async function crawlPage(
       focusSequence: extracted.focusSequence,
       interactiveElements,
       cycleCompleted,
+      truncatedByLimit,
       pageScreenshotAssetId: extracted.pageScreenshotAssetId,
       assets: extracted.assets,
       crawlDuration: duration,
@@ -639,12 +634,40 @@ async function testSkipLink(
 
     if (!isSkipLink) continue;
 
+    // Only a same-page fragment link can be a skip link. Pressing Enter on
+    // anything else (a purchase button, a link to another page) would act on
+    // the page under test.
+    const isFragmentLink = (await page.evaluate(`(() => {
+      const el = document.activeElement;
+      if (!el || el.tagName !== 'A') return false;
+      const href = el.getAttribute('href') || '';
+      return href.length > 1 && href[0] === '#';
+    })()`)) as boolean;
+    if (!isFragmentLink) continue;
+    const urlBeforeProbe = page.url();
+
     // Found a skip link — press Enter and check where focus moves
     await page.evaluate(
       `(() => { window.__keylensSkipEl = document.activeElement; })()`,
     );
     await page.keyboard.press("Enter");
     await page.waitForTimeout(tabDelay * 2);
+
+    // A handler may still navigate away; return to the audited page.
+    const stripHash = (u: string) => u.split("#")[0];
+    if (stripHash(page.url()) !== stripHash(urlBeforeProbe)) {
+      logger.warn("Skip link probe navigated away; restoring audited page");
+      await page.goto(urlBeforeProbe, { waitUntil: "domcontentloaded" });
+      return {
+        found: true,
+        element: {
+          selector: elementInfo.selector,
+          accessibleName: elementInfo.accessibleName,
+          outerHTML: elementInfo.outerHTML,
+        },
+        functionWorks: false,
+      };
+    }
 
     // A native fragment jump to a non-focusable target leaves focus on the
     // link (or resets it to body) but moves the sequential-focus start point to the target, so the
@@ -808,6 +831,12 @@ function emitCrawlProgress(
   });
 }
 
+/** Consecutive Tab presses with no focus anywhere before concluding the page has no focusable content. */
+const EMPTY_PAGE_TAB_LIMIT = 5;
+
+/** Consecutive presses landing on the same element before the crawl stops as trapped. */
+const TRAP_REPEAT_LIMIT = 3;
+
 async function crawlTabOrder(
   page: Page,
   config: KeylensConfig,
@@ -818,11 +847,17 @@ async function crawlTabOrder(
 ): Promise<{
   focusSequence: FocusedElement[];
   cycleCompleted: boolean;
+  truncatedByLimit: boolean;
 }> {
   const focusSequence: FocusedElement[] = [];
   let cycleCompleted = false;
   let firstSelector: string | null = null;
   let focusLeftSinceLastStop = false;
+  let consecutiveNoFocus = 0;
+  let consecutiveRepeats = 0;
+  let presses = 0;
+  let lastStopWasNew = false;
+  const seenSelectors = new Set<string>();
   const tabDelay = config.tabDelay;
 
   await resetSequentialFocus(page, tabDelay);
@@ -830,6 +865,7 @@ async function crawlTabOrder(
 
   for (let i = 0; i < config.maxTabs; i++) {
     throwIfAborted(signal, "crawl", url);
+    presses = i + 1;
     // Press Tab with timeout protection
     try {
       await Promise.race([
@@ -866,6 +902,15 @@ async function crawlTabOrder(
     if (!elementInfo) {
       // Focus is on body or document — may indicate end of cycle
       focusLeftSinceLastStop = true;
+      consecutiveNoFocus++;
+      // Nothing was ever focusable: further presses cannot find anything.
+      if (
+        focusSequence.length === 0 &&
+        consecutiveNoFocus >= EMPTY_PAGE_TAB_LIMIT
+      ) {
+        cycleCompleted = true;
+        break;
+      }
       emitCrawlProgress(
         onEvent,
         eventStartedAt,
@@ -885,6 +930,12 @@ async function crawlTabOrder(
       previousElement.selector === elementInfo.selector &&
       !focusLeftSinceLastStop;
     focusLeftSinceLastStop = false;
+    consecutiveNoFocus = 0;
+    consecutiveRepeats = repeatsPreviousStop ? consecutiveRepeats + 1 : 0;
+    // Focus is stuck on one element; more presses only repeat the finding.
+    if (consecutiveRepeats > TRAP_REPEAT_LIMIT) break;
+    lastStopWasNew = !seenSelectors.has(elementInfo.selector);
+    seenSelectors.add(elementInfo.selector);
     if (firstSelector === null) {
       firstSelector = elementInfo.selector;
     } else if (elementInfo.selector === firstSelector && !repeatsPreviousStop) {
@@ -1051,7 +1102,11 @@ async function crawlTabOrder(
     }
   }
 
-  return { focusSequence, cycleCompleted };
+  // The limit, not a loop or a trap, ended the crawl while it was still
+  // reaching new elements.
+  const truncatedByLimit =
+    !cycleCompleted && presses >= config.maxTabs && lastStopWasNew;
+  return { focusSequence, cycleCompleted, truncatedByLimit };
 }
 
 function extractCapturedAssets(

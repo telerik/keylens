@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <button onclick="beacon('skip-trial')">Skip trial purchase</button>
+    <nav><a href="#a">Home</a> <a href="#b">Docs</a></nav>
+    <main id="main"><a href="#m">In main</a></main>
+    <script>
+      function beacon(w) {
+        navigator.sendBeacon("/beacon?what=" + w);
+      }
+    </script>
+  </body>
+</html>

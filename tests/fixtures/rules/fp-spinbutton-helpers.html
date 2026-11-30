@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>UE22</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#1">One</a>
+    <span
+      role="spinbutton"
+      tabindex="0"
+      id="qty"
+      aria-label="Quantity"
+      aria-valuenow="5"
+      aria-valuemin="0"
+      aria-valuemax="10"
+      >5</span
+    >
+    <button tabindex="-1" id="inc" aria-label="Increase quantity">+</button
+    ><button tabindex="-1" id="dec" aria-label="Decrease quantity">
+      &minus;
+    </button>
+    <a href="#2">Two</a>
+    <script>
+      var q = document.getElementById("qty");
+      function set(v) {
+        v = Math.max(0, Math.min(10, v));
+        q.textContent = v;
+        q.setAttribute("aria-valuenow", v);
+      }
+      q.addEventListener("keydown", function (e) {
+        var v = +q.textContent;
+        if (e.key === "ArrowUp") {
+          set(v + 1);
+          e.preventDefault();
+        }
+        if (e.key === "ArrowDown") {
+          set(v - 1);
+          e.preventDefault();
+        }
+      });
+      document.getElementById("inc").onclick = function () {
+        set(+q.textContent + 1);
+      };
+      document.getElementById("dec").onclick = function () {
+        set(+q.textContent - 1);
+      };
+    </script>
+  </body>
+</html>

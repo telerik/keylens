@@ -15,9 +15,11 @@ export class UnreachableElementsRule implements Rule {
 
   async evaluate(crawlResult: CrawlResult): Promise<RuleResult> {
     const violations: RuleResult["violations"] = [];
-    const { interactiveElements } = crawlResult;
+    const { interactiveElements, truncatedByLimit } = crawlResult;
 
-    const unreached = getUnreachedInteractiveElements(interactiveElements);
+    const unreached = getUnreachedInteractiveElements(interactiveElements, {
+      truncatedByLimit,
+    });
 
     if (unreached.length > 0) {
       violations.push({

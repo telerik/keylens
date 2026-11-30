@@ -18,9 +18,10 @@ export class KeyboardTrapRule implements Rule {
 
   async evaluate(crawlResult: CrawlResult): Promise<RuleResult> {
     const violations: RuleResult["violations"] = [];
-    const { focusSequence, cycleCompleted } = crawlResult;
+    const { focusSequence, cycleCompleted, truncatedByLimit } = crawlResult;
 
-    // Check for consecutive duplicate elements (focus stuck)
+    // Check for consecutive duplicate elements (focus stuck); a run of the
+    // same element is one trap, reported once.
     for (let i = 1; i < focusSequence.length; i++) {
       const prev = focusSequence[i - 1];
       const curr = focusSequence[i];
@@ -30,11 +31,18 @@ export class KeyboardTrapRule implements Rule {
       if (curr.tagName === "iframe") continue;
 
       if (prev.selector === curr.selector) {
+        let end = i;
+        while (
+          end + 1 < focusSequence.length &&
+          focusSequence[end + 1].selector === curr.selector
+        ) {
+          end++;
+        }
         violations.push({
           ruleId: this.id,
           ruleName: this.name,
           severity: this.severity,
-          message: `Focus appears trapped at element. The same element received focus consecutively at positions ${prev.tabIndex} and ${curr.tabIndex}.`,
+          message: `Focus appears trapped at element. The same element received focus consecutively at positions ${prev.tabIndex} to ${focusSequence[end].tabIndex}.`,
           elements: [
             {
               selector: curr.selector,
@@ -47,11 +55,12 @@ export class KeyboardTrapRule implements Rule {
           impact:
             "Users cannot navigate past this element using the keyboard, making all subsequent content inaccessible.",
         });
+        i = end;
       }
     }
 
     // Flag if tab cycle never completed (potential infinite trap)
-    if (!cycleCompleted && focusSequence.length > 0) {
+    if (!cycleCompleted && !truncatedByLimit && focusSequence.length > 0) {
       violations.push({
         ruleId: this.id,
         ruleName: this.name,

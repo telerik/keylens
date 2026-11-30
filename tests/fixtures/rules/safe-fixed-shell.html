@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      #app {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: #fff;
+      }
+    </style>
+    <div id="app">
+      <h1>Renewal</h1>
+      <button>Keep plan</button>
+      <button onclick="beacon('decline-offer')">Decline offer</button>
+      <footer><a href="#pp">Privacy policy</a></footer>
+    </div>
+    <script>
+      function beacon(w) {
+        navigator.sendBeacon("/beacon?what=" + w);
+      }
+    </script>
+  </body>
+</html>

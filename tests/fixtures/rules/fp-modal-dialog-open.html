@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>KT04</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#1">Home</a> <a href="#2">Docs</a> <button>Buy</button>
+    <dialog id="dlg" aria-label="Newsletter">
+      <p>Subscribe?</p>
+      <button id="yes">Yes</button>
+      <button id="no" onclick="this.closest('dialog').close()">
+        No thanks
+      </button>
+    </dialog>
+    <script>
+      document.getElementById("dlg").showModal();
+    </script>
+  </body>
+</html>

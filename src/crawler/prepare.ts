@@ -30,10 +30,13 @@ function actionOrder(
   return [preference, ...ACTION_PRIORITY.filter((a) => a !== preference)];
 }
 
-const HEURISTIC_TEXT_PATTERN = "cookie|consent|gdpr|privacy";
+const HEURISTIC_TEXT_PATTERN = "cookie|consent|gdpr";
+/** Anchored so only a consent control matches, never e.g. "Accept invitation". */
 const HEURISTIC_BUTTON_PATTERNS: Record<PrepareConsentPreference, string> = {
-  reject: "reject|decline|deny|necessary only|only necessary|refuse",
-  accept: "accept all|accept|agree|allow all|got it|i understand",
+  reject:
+    "^(reject|decline|deny|refuse)( all)?( (non-essential|optional|additional))?( cookies)?$|^(necessary|essential) (cookies )?only$|^only (necessary|essential)( cookies)?$",
+  accept:
+    "^(accept|agree|allow)( all)?( cookies)?( (and|&) (close|continue))?$|^got it!?$|^i (understand|agree|accept)$|^ok(ay)?$",
   close: "^(close|dismiss|\\u00d7|x)$",
 };
 
@@ -186,6 +189,7 @@ async function findHeuristicOverlay(
         if (rect.width === 0 || rect.height === 0) continue;
         const text = el.textContent || '';
         if (!textRe.test(text)) continue;
+        if (text.length > 1500 || el.querySelector("main, [role='main'], h1")) continue;
         const controls = el.querySelectorAll("button, a[role='button'], [role='button'], input[type='button']");
         for (const control of controls) {
           const label = (control.getAttribute('aria-label') || control.textContent || '').trim();
