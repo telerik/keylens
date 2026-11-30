@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      #ck {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 9999;
+        background: #eee;
+        padding: 8px;
+      }
+    </style>
+    <main><a href="#l">Link</a></main>
+    <div id="ck">
+      We use cookies.
+      <button onclick="document.getElementById('ck').remove()">
+        Accept all cookies
+      </button>
+      <button>Reject all</button>
+    </div>
+  </body>
+</html>

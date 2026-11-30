@@ -513,6 +513,13 @@ export interface InteractiveElement {
   ariaDisabled?: boolean;
   /** The browser's own verdict that this element is a Tab stop (`el.tabIndex >= 0`). */
   nativelyTabbable?: boolean;
+  /**
+   * Selector of a Tab-reachable element that provides the keyboard path for
+   * this one: the combobox whose `aria-activedescendant` drives a listbox, or
+   * a spinbutton/slider whose arrow keys replace its tabindex="-1" helper
+   * buttons. Null when there is none.
+   */
+  keyboardManagedBy?: string | null;
 }
 
 export interface SkipLinkResult {
@@ -545,6 +552,12 @@ export interface CrawlResult {
 
   /** Whether the tab cycle completed (focus returned to start) */
   cycleCompleted: boolean;
+
+  /**
+   * The Tab limit ended the crawl while it was still reaching new elements,
+   * so elements it never got to are unvisited, not proven unreachable.
+   */
+  truncatedByLimit?: boolean;
 
   /** Asset containing the page screenshot */
   pageScreenshotAssetId?: string;
@@ -771,6 +784,8 @@ export interface AuditReport {
     totalInteractiveElements: number;
     unreachedElements: number;
     cycleCompleted: boolean;
+    /** The Tab limit stopped the crawl while it was still finding new elements */
+    truncatedByLimit?: boolean;
     duration: number;
     /** Interaction case outcomes when interaction testing is enabled */
     interactions?: InteractionSummary;

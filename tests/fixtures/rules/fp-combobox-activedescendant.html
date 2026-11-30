@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>UE19</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+      [role="option"].active {
+        background: #cde;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+        width: 200px;
+        border: 1px solid #999;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#1">One</a>
+    <label for="cb">City</label>
+    <input
+      id="cb"
+      role="combobox"
+      aria-controls="lb"
+      aria-expanded="true"
+      aria-autocomplete="list"
+      aria-activedescendant="c1"
+    />
+    <ul role="listbox" id="lb" aria-label="Cities">
+      <li role="option" id="c1" class="active">Sofia</li>
+      <li role="option" id="c2">Plovdiv</li>
+      <li role="option" id="c3">Varna</li>
+    </ul>
+    <a href="#2">Two</a>
+    <script>
+      var cb = document.getElementById("cb"),
+        lb = document.getElementById("lb");
+      cb.addEventListener("keydown", function (e) {
+        var o = [].slice.call(lb.children),
+          i = o.findIndex(function (x) {
+            return x.id === cb.getAttribute("aria-activedescendant");
+          });
+        if (e.key === "ArrowDown") i = (i + 1) % o.length;
+        else if (e.key === "ArrowUp") i = (i - 1 + o.length) % o.length;
+        else return;
+        e.preventDefault();
+        o.forEach(function (x) {
+          x.classList.remove("active");
+        });
+        o[i].classList.add("active");
+        cb.setAttribute("aria-activedescendant", o[i].id);
+      });
+    </script>
+  </body>
+</html>

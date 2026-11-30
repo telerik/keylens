@@ -377,8 +377,50 @@ export const GET_INTERACTIVE_ELEMENTS_SCRIPT = `
       return el.textContent.trim() === '';
     };
 
+    // A browser-enforced modal dialog makes everything outside it inert.
+    let modalDialog = null;
+    try { modalDialog = document.querySelector('dialog:modal'); } catch (e) { modalDialog = null; }
+
+    // Headers of a static table/ARIA table are structure, not controls; only
+    // inside a grid/treegrid, or with a tabindex, can they be operable.
+    const isStaticHeader = (el) => {
+      const role = getEffectiveRole(el);
+      if (role !== 'columnheader' && role !== 'rowheader') return false;
+      if (el.hasAttribute('tabindex')) return false;
+      return !el.closest('[role="grid"], [role="treegrid"]');
+    };
+
+    // Elements whose keyboard path is another, Tab-reachable element:
+    // aria-activedescendant owners (combobox + listbox) and value widgets
+    // (spinbutton/slider) whose arrow keys replace tabindex="-1" helpers.
+    const activeDescendantOwners = Array.from(document.querySelectorAll('[aria-activedescendant]'));
+    const getKeyboardManagedBy = (el) => {
+      for (const owner of activeDescendantOwners) {
+        if (owner === el) continue;
+        const target = owner.getAttribute('aria-activedescendant');
+        if (target && el.id === target) return getSelector(owner);
+        const refs = ((owner.getAttribute('aria-controls') || '') + ' ' + (owner.getAttribute('aria-owns') || '')).split(/\\s+/).filter(Boolean);
+        for (const ref of refs) {
+          const container = document.getElementById(ref);
+          if (container && container.contains(el)) return getSelector(owner);
+        }
+      }
+      if (el.getAttribute('tabindex') === '-1' && el.parentElement) {
+        for (const sibling of el.parentElement.children) {
+          if (sibling === el) continue;
+          const role = sibling.getAttribute('role');
+          if ((role === 'spinbutton' || role === 'slider') && sibling.hasAttribute('tabindex') && sibling.getAttribute('tabindex') !== '-1') {
+            return getSelector(sibling);
+          }
+        }
+      }
+      return null;
+    };
+
     return Array.from(elements)
       .filter((el) => {
+        if (modalDialog && !modalDialog.contains(el)) return false;
+        if (isStaticHeader(el)) return false;
         const style = window.getComputedStyle(el);
         if (
           style.display === 'none' ||
@@ -429,6 +471,7 @@ export const GET_INTERACTIVE_ELEMENTS_SCRIPT = `
           nativeRadioGroup: getNativeRadioGroup(el),
           ariaDisabled: el.getAttribute('aria-disabled') === 'true',
           nativelyTabbable: el.tabIndex >= 0,
+          keyboardManagedBy: getKeyboardManagedBy(el),
         };
       });
   }

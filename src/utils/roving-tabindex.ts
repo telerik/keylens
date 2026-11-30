@@ -41,7 +41,11 @@ import type { InteractiveElement } from "../types/index.js";
  */
 export function getUnreachedInteractiveElements(
   interactiveElements: InteractiveElement[],
+  options: { truncatedByLimit?: boolean } = {},
 ): InteractiveElement[] {
+  const reachedSelectors = new Set(
+    interactiveElements.filter((el) => el.reached).map((el) => el.selector),
+  );
   const reachedRovingContainers = new Set(
     interactiveElements
       .filter((el) => el.reached && el.rovingContainerSelector)
@@ -94,6 +98,15 @@ export function getUnreachedInteractiveElements(
 
   return interactiveElements.filter((el) => {
     if (el.reached) return false;
+    // An aria-disabled control is not operable, so Tab need not reach it.
+    if (el.ariaDisabled && el.tabindexAttr === null) return false;
+    // A reached combobox/spinbutton provides the keyboard path for this one.
+    if (el.keyboardManagedBy && reachedSelectors.has(el.keyboardManagedBy)) {
+      return false;
+    }
+    // The Tab limit ended the crawl: a natively tabbable element that was not
+    // visited is simply beyond the limit, not unreachable.
+    if (options.truncatedByLimit && el.nativelyTabbable) return false;
     if (el.nativeRadioGroup && reachedRadioGroups.has(el.nativeRadioGroup)) {
       return false;
     }

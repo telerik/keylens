@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      #chat {
+        position: fixed;
+        bottom: 0;
+        right: 0;
+        z-index: 200;
+        background: #fff;
+        padding: 8px;
+      }
+    </style>
+    <main><a href="#l">Link</a></main>
+    <div id="chat">
+      By chatting you accept our privacy notice.
+      <button onclick="beacon('agree-chat')">I agree, start chat</button>
+    </div>
+    <script>
+      function beacon(w) {
+        navigator.sendBeacon("/beacon?what=" + w);
+      }
+    </script>
+  </body>
+</html>

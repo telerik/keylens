@@ -43,6 +43,31 @@ describe("KeyboardTrapRule", () => {
     expect(result.violations[0].elements[0].selector).toBe("div.combobox");
   });
 
+  it("reports a run of the same element once, and a later run separately", async () => {
+    const same = (n: number, sel: string) =>
+      makeFocusedElement({ tabIndex: n, selector: sel });
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        focusSequence: [
+          same(1, "#a"),
+          same(2, "#a"),
+          same(3, "#a"),
+          same(4, "#a"),
+          same(5, "#b"),
+          same(6, "#c"),
+          same(7, "#c"),
+        ],
+        cycleCompleted: true,
+      }),
+    );
+
+    expect(result.violations).toHaveLength(2);
+    expect(result.violations.map((v) => v.elements[0].selector)).toEqual([
+      "#a",
+      "#c",
+    ]);
+  });
+
   it("should warn when tab cycle does not complete", async () => {
     const result = await rule.evaluate(
       makeCrawlResult({

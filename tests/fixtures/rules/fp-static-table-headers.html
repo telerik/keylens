@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>UE20</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+      [role="row"] {
+        display: flex;
+        gap: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#1">One</a>
+    <div role="table" aria-label="Plans">
+      <div role="row">
+        <span role="columnheader">Plan</span
+        ><span role="columnheader">Price</span>
+      </div>
+      <div role="row">
+        <span role="rowheader">Basic</span><span role="cell">$5</span>
+      </div>
+      <div role="row">
+        <span role="rowheader">Pro</span><span role="cell">$15</span>
+      </div>
+    </div>
+    <table>
+      <tr>
+        <th role="columnheader">Region</th>
+        <th role="columnheader">Sales</th>
+      </tr>
+      <tr>
+        <th role="rowheader">EU</th>
+        <td>10</td>
+      </tr>
+    </table>
+    <a href="#2">Two</a>
+  </body>
+</html>
