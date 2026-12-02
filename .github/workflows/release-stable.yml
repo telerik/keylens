@@ -1,0 +1,89 @@
+name: Release stable
+
+# Promotes develop to master with a fast-forward push. The push to master
+# triggers publish.yml, which runs CI and publishes the stable release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview the next stable version only; do not push to master."
+        required: true
+        default: true
+        type: boolean
+
+concurrency:
+  group: release-stable
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: Promote develop to master
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # Akeyless authentication
+    steps:
+      # A GITHUB_TOKEN push would not trigger publish.yml and cannot bypass
+      # master's branch protection, so the kendo-bot token is used instead.
+      - name: Import secrets
+        id: import-secrets
+        if: ${{ !inputs.dry_run }}
+        uses: LanceMcCarthy/akeyless-action@42b5bde870ef7d135f863a035245e735bfd2ef8c # v5.7.0
+        with:
+          access-id: ${{ secrets.GH_AKEYLESS_ACCESS_ID }}
+          static-secrets: '{ "${{ secrets.GH_AKEYLESS_TOKEN_PATH }}": "GH_TOKEN" }'
+          export-secrets-to-environment: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: develop
+          fetch-depth: 0
+          token: ${{ steps.import-secrets.outputs.GH_TOKEN || github.token }}
+
+      - name: Check fast-forward
+        run: |
+          if ! git merge-base --is-ancestor origin/master origin/develop; then
+            echo "::error::master has commits that are not on develop; merge master into develop first."
+            exit 1
+          fi
+          pending=$(git rev-list --count origin/master..origin/develop)
+          if [ "$pending" -eq 0 ]; then
+            echo "::error::develop has no new commits since master."
+            exit 1
+          fi
+          {
+            echo "### Commits to release ($pending)"
+            echo
+            git --no-pager log --format='- %h %s' origin/master..origin/develop
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        if: inputs.dry_run
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        if: inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: npm ci --no-audit --no-fund
+
+      # Treats develop as the stable branch so the preview ignores -dev tags.
+      - name: Preview next stable version
+        if: inputs.dry_run
+        run: >-
+          npx semantic-release --dry-run --branches develop
+          --plugins @semantic-release/commit-analyzer,@semantic-release/release-notes-generator
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Fast-forward master
+        if: ${{ !inputs.dry_run }}
+        run: git push origin origin/develop:refs/heads/master
