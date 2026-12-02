@@ -958,33 +958,47 @@ async function crawlTabOrder(
       logger.debug(`Possible trap at: ${elementInfo.selector}`);
     }
 
-    // Check if element is obscured by other content (WCAG 2.4.11)
+    // Check if element is obscured by other content (WCAG 2.4.11). Also record
+    // whether anything could cover it at all (sampled at 5 points), so the
+    // pixel probe only runs where it can change the answer.
     let isObscured = false;
+    let obscurationCandidate: boolean;
     try {
-      isObscured = await page.evaluate(`(() => {
+      const check = (await page.evaluate(`(() => {
         const el = document.activeElement;
-        if (!el || el === document.body) return false;
+        const none = { obscured: false, candidate: false };
+        if (!el || el === document.body) return none;
         const rect = el.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return false;
-        const centerX = rect.x + rect.width / 2;
-        const centerY = rect.y + rect.height / 2;
+        if (rect.width === 0 || rect.height === 0) return none;
         // pointer-events:none overlays are skipped by hit-testing but still paint
         const probe = document.createElement('style');
         probe.textContent = '*,*::before,*::after{pointer-events:auto !important}';
         document.documentElement.appendChild(probe);
-        let list;
+        const stacks = [];
         try {
-          list = document.elementsFromPoint(centerX, centerY);
+          const fx = [0.5, 0.15, 0.85, 0.15, 0.85];
+          const fy = [0.5, 0.15, 0.15, 0.85, 0.85];
+          for (let k = 0; k < 5; k++) {
+            const x = rect.x + rect.width * fx[k];
+            const y = rect.y + rect.height * fy[k];
+            if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+            stacks.push(document.elementsFromPoint(x, y));
+          }
         } finally {
           probe.remove();
         }
-        if (!list.length) return false;
+        const list = stacks[0] || [];
         const alpha = (c) => {
           const m = /rgba?\\(([^)]+)\\)/.exec(c);
           if (!m) return c && c !== 'transparent' ? 1 : 0;
           const parts = m[1].split(/[ ,\\/]+/).filter(Boolean);
           return parts.length > 3 ? parseFloat(parts[3]) : 1;
         };
+        const hasPseudo = (node) =>
+          ['::before', '::after'].some((p) => {
+            const c = getComputedStyle(node, p).content;
+            return c !== 'none' && c !== 'normal';
+          });
         const paints = (node, pseudo) => {
           const cs = getComputedStyle(node, pseudo || null);
           if (pseudo && (cs.content === 'none' || cs.content === 'normal')) return false;
@@ -1004,21 +1018,39 @@ async function crawlTabOrder(
           }
           return false;
         };
-        const reached = list.findIndex((e) => e === el || el.contains(e));
-        const end = reached === -1 ? list.length : reached;
-        for (let i = 0; i < end; i++) {
-          const e = list[i];
-          if (e.contains(el)) {
-            if (paints(e, '::before') || paints(e, '::after')) return true;
-            continue;
+        let obscured = false;
+        if (list.length) {
+          const reached = list.findIndex((e) => e === el || el.contains(e));
+          const end = reached === -1 ? list.length : reached;
+          for (let i = 0; i < end && !obscured; i++) {
+            const e = list[i];
+            if (e.contains(el)) {
+              if (paints(e, '::before') || paints(e, '::after')) obscured = true;
+              continue;
+            }
+            if (paints(e) || paints(e, '::before') || paints(e, '::after')) obscured = true;
           }
-          if (paints(e) || paints(e, '::before') || paints(e, '::after')) return true;
         }
-        return false;
-      })()`);
+        // Anything stacked above the element at any sample point (other than
+        // an ancestor without generated content) could cover it.
+        let candidate = obscured;
+        for (const stack of stacks) {
+          if (candidate) break;
+          const reached = stack.findIndex((e) => e === el || el.contains(e));
+          const end = reached === -1 ? stack.length : reached;
+          for (let i = 0; i < end; i++) {
+            const e = stack[i];
+            if (e.contains(el) ? hasPseudo(e) : true) { candidate = true; break; }
+          }
+        }
+        return { obscured, candidate };
+      })()`)) as { obscured: boolean; candidate: boolean };
+      isObscured = check.obscured;
+      obscurationCandidate = check.candidate;
     } catch {
       throwIfAborted(signal, "crawl", url);
-      // If the check fails, assume not obscured
+      // If the check fails, assume not obscured; probe it to be sure
+      obscurationCandidate = true;
     }
 
     // Capture a computed-style snapshot while the element is focused (always —
@@ -1059,6 +1091,7 @@ async function crawlTabOrder(
       tabindexAttr: elementInfo.tabindexAttr,
       hasFocusIndicator: null, // Will be determined by focus indicator rule
       isObscured,
+      obscurationCandidate,
       focusedStyleSnapshot,
       outerHTML: elementInfo.outerHTML,
       ariaAttributes:
@@ -1142,6 +1175,9 @@ function extractCapturedAssets(
 /** Max elements to re-verify via screenshot in the missing-focus-indicator confirmation pass. */
 const PIXEL_CONFIRMATION_MAX_ELEMENTS = 30;
 
+/** Lets delayed page handlers (e.g. a refocus 100ms after an arrow key) finish before the pixel passes. */
+const PENDING_HANDLER_SETTLE_MS = 250;
+
 /** Cap on pixel-probed focus-not-obscured candidates (suspected violations first). */
 const OBSCURATION_PROBE_MAX_ELEMENTS = 60;
 
@@ -1173,6 +1209,28 @@ async function captureLiveElementScreenshot(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Focuses `selector` and confirms it actually holds focus. Page scripts can
+ * move focus after a delay (e.g. a roving-tabindex widget that refocuses
+ * 100ms after an arrow key), so a single `focus()` is not trustworthy.
+ * Retries a few times, letting such handlers finish, and reports whether the
+ * element held focus on a final check.
+ */
+async function focusAndHold(
+  page: Page,
+  selector: string,
+  settleMs: number,
+): Promise<boolean> {
+  const holds = `(() => { const t = document.querySelector(${JSON.stringify(selector)}); return !!t && document.activeElement === t; })()`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.locator(selector).first().focus({ timeout: 2000 });
+    // Cheap first check; wait longer only when something stole focus.
+    await page.waitForTimeout(attempt === 0 ? settleMs : 150 * attempt);
+    if ((await page.evaluate(holds)) === true) return true;
+  }
+  return false;
 }
 
 /**
@@ -1212,14 +1270,20 @@ async function confirmMissingFocusIndicators(
   );
 
   await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
+  await page.waitForTimeout(PENDING_HANDLER_SETTLE_MS);
 
   for (const el of capped) {
     throwIfAborted(signal, "crawl", url);
     try {
-      await page.locator(el.selector).first().focus({ timeout: 2000 });
+      if (!(await focusAndHold(page, el.selector, config.tabDelay))) continue;
       await page.evaluate(SETTLE_MOTION_SCRIPT);
       const focusedShot = await captureLiveElementScreenshot(page, el.selector);
       if (!focusedShot) continue;
+      // Focus moved during the capture: the shot is not of the focused state.
+      const stillFocused = await page.evaluate(
+        `(() => { const t = document.querySelector(${JSON.stringify(el.selector)}); return !!t && document.activeElement === t; })()`,
+      );
+      if (stillFocused !== true) continue;
 
       await page.evaluate(
         `(() => { const target = document.querySelector(${JSON.stringify(el.selector)}); if (target) target.blur(); })()`,
@@ -1262,25 +1326,22 @@ async function confirmObscuration(
   signal?: AbortSignal,
   url?: string,
 ): Promise<void> {
-  const ordered = [...focusSequence].sort(
-    (a, b) => Number(b.isObscured === true) - Number(a.isObscured === true),
-  );
+  // Elements nothing is stacked above cannot be covered, so they need no probe.
+  const ordered = focusSequence
+    .filter((el) => el.obscurationCandidate !== false)
+    .sort(
+      (a, b) => Number(b.isObscured === true) - Number(a.isObscured === true),
+    );
   const capped = ordered.slice(0, OBSCURATION_PROBE_MAX_ELEMENTS);
   if (capped.length === 0) return;
 
   await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
+  await page.waitForTimeout(PENDING_HANDLER_SETTLE_MS);
 
   for (const el of capped) {
     throwIfAborted(signal, "crawl", url);
     try {
-      await page.locator(el.selector).first().focus({ timeout: 2000 });
-      await page.waitForTimeout(config.tabDelay);
-      // A selector that now resolves to a different element must not decide
-      // this element's verdict.
-      const sameElement = await page.evaluate(
-        `(() => document.activeElement && document.activeElement.tagName.toLowerCase() === ${JSON.stringify(el.tagName.toLowerCase())})()`,
-      );
-      if (!sameElement) continue;
+      if (!(await focusAndHold(page, el.selector, config.tabDelay))) continue;
       const presence = await probeFocusedElementPresence(page);
       if (presence === "visible") el.isObscured = false;
       else if (presence === "hidden") el.isObscured = true;

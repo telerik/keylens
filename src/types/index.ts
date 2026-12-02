@@ -451,6 +451,9 @@ export interface FocusedElement {
   /** Whether the element is obscured by other content when focused (WCAG 2.4.11) */
   isObscured?: boolean;
 
+  /** Something is stacked above this element at a sampled point, so it could be covered (pixel-probed). False means nothing can cover it. */
+  obscurationCandidate?: boolean;
+
   /** Element's bounding rectangle in absolute page coordinates (accounts for scroll) */
   pageRect?: BoundingRect;
 
