@@ -1,3 +1,7 @@
+---
+description: "Keylens reporters: CLI, JSON, HTML focus map, and Markdown output for people, CI, and LLMs."
+---
+
 # Reporters and output
 
 Keylens separates the audit from its output. The audit produces an in-memory report;

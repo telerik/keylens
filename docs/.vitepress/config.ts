@@ -5,8 +5,9 @@ const base = process.env.DOCS_BASE ?? "/keylens/";
 
 export default defineConfig({
   title: "Keylens",
+  titleTemplate: ":title | Keylens keyboard accessibility testing",
   description:
-    "Keyboard navigation testing with real browsers. Press Tab and record what actually happens.",
+    "Keyboard navigation testing CLI. Tabs through your page in a real browser and reports keyboard traps, unreachable elements, and missing focus indicators, mapped to WCAG 2.2.",
   base,
   head: [
     [
@@ -18,13 +19,16 @@ export default defineConfig({
       },
     ],
     ["meta", { property: "og:type", content: "website" }],
-    ["meta", { property: "og:title", content: "Keylens" }],
+    [
+      "meta",
+      { property: "og:title", content: "Keylens: keyboard navigation testing" },
+    ],
     [
       "meta",
       {
         property: "og:description",
         content:
-          "Keyboard navigation testing with real browsers. Press Tab and record what actually happens.",
+          "Keyboard navigation testing CLI. Tabs through your page in a real browser and reports keyboard traps, unreachable elements, and missing focus indicators, mapped to WCAG 2.2.",
       },
     ],
     // Matches the sitemap hostname below: the public URL this site will be
@@ -73,6 +77,16 @@ export default defineConfig({
     hostname: "https://telerik.github.io/keylens/",
   },
   lastUpdated: true,
+  transformPageData(pageData) {
+    const path = pageData.relativePath
+      .replace(/(^|\/)index\.md$/, "$1")
+      .replace(/\.md$/, "");
+    pageData.frontmatter.head ??= [];
+    pageData.frontmatter.head.push([
+      "link",
+      { rel: "canonical", href: `https://telerik.github.io/keylens/${path}` },
+    ]);
+  },
   themeConfig: {
     search: {
       provider: "local",

@@ -1,3 +1,7 @@
+---
+description: "Detect keyboard traps (WCAG 2.1.2) by tabbing through a real browser. Keylens flags focus that gets stuck or a Tab cycle that never completes."
+---
+
 # Keyboard Trap
 
 | Property | Value                                                                                       |

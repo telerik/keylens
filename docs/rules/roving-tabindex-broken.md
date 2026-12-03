@@ -1,3 +1,7 @@
+---
+description: "Find tabs, menus, and listboxes whose items can't be reached with arrow keys despite roving-tabindex markup (WCAG 2.1.1)."
+---
+
 # Broken Roving Tabindex Navigation
 
 | Property | Value                    |

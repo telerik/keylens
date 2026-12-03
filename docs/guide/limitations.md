@@ -1,3 +1,7 @@
+---
+description: "What Keylens can and can't verify: page states, bounded crawls, and where manual keyboard testing is still needed."
+---
+
 # Known limitations
 
 Keylens provides evidence about one automated keyboard path in one browser state. It is

@@ -1,3 +1,7 @@
+---
+description: "Detect focus lost to the body after clicking a button (WCAG 2.4.3, 2.4.7). Opt-in interaction testing."
+---
+
 # Focus After Interaction
 
 | Property | Value                     |

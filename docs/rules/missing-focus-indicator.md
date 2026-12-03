@@ -1,3 +1,7 @@
+---
+description: "Detect elements with no visible focus indicator (WCAG 2.4.7 Focus Visible) using computed-style and pixel diffing."
+---
+
 # Missing Focus Indicator
 
 | Property | Value                                                                                 |

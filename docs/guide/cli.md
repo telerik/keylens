@@ -1,3 +1,7 @@
+---
+description: "Keylens CLI reference: audit command, options, output formats, and profiles."
+---
+
 # CLI reference
 
 Running `keylens` with no arguments prints a welcome screen with quick-start

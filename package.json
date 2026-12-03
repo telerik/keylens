@@ -1,20 +1,27 @@
 {
   "name": "@progress/keylens",
   "version": "0.0.0-semantically-released",
-  "description": "Real-browser keyboard navigation testing for the CLI, CI, and programmatic audits.",
+  "description": "Keyboard navigation and accessibility testing with Playwright. Finds keyboard traps, unreachable elements, and missing focus indicators, mapped to WCAG 2.2. CLI, CI, MCP server, and programmatic API.",
   "keywords": [
     "accessibility",
     "a11y",
+    "accessibility-testing",
     "keyboard",
-    "navigation",
-    "testing",
+    "keyboard-navigation",
+    "keyboard-trap",
+    "focus-management",
+    "focus-indicator",
     "focus-order",
     "tab-order",
+    "skip-link",
     "wcag",
+    "wcag-2.2",
+    "playwright",
+    "mcp",
     "cli",
     "audit"
   ],
-  "homepage": "https://github.com/telerik/keylens#readme",
+  "homepage": "https://telerik.github.io/keylens/",
   "bugs": {
     "url": "https://github.com/telerik/keylens/issues"
   },

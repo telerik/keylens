@@ -1,3 +1,7 @@
+---
+description: "Check for a skip link and verify it actually moves focus to main content (WCAG 2.4.1 Bypass Blocks)."
+---
+
 # Skip Link
 
 | Property | Value                                                                                 |

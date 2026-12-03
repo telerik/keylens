@@ -1,8 +1,11 @@
+---
+description: "Install Keylens and run your first keyboard navigation audit with Playwright in a few minutes."
+---
+
 # Getting started
 
-Keylens verifies runtime keyboard navigation. Static analyzers answer whether markup
-could be accessible; Keylens launches a real browser, presses Tab, and records what
-actually happens.
+Keylens verifies runtime keyboard navigation. It launches a real browser, presses Tab,
+and records what actually happens.
 
 ## Requirements
 
