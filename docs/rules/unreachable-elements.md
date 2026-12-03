@@ -18,6 +18,17 @@ receive focus during the bounded Tab crawl.
 2. After the tab crawl completes, each discovered element is cross-referenced against the focus sequence.
 3. Elements that were never reached via Tab are flagged.
 
+Elements that are not real keyboard requirements are skipped: disabled or `inert`
+controls, `contenteditable="false"`, `aria-disabled` controls without a tabindex,
+column/row headers outside a grid, controls outside an open modal `<dialog>`, native
+radios whose group was reached, roving-tabindex members whose widget was reached,
+listbox options driven by a reached combobox's `aria-activedescendant`, and
+`tabindex="-1"` helper buttons beside a reached spinbutton or slider.
+
+When the Tab limit (`maxTabs`) stops the crawl while it is still finding new elements,
+natively tabbable elements it never got to are treated as unvisited, not unreachable
+(`crawl.truncatedByLimit` in the report).
+
 ## Examples
 
 ### Fail

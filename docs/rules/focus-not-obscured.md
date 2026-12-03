@@ -9,21 +9,29 @@
 
 ## What it checks
 
-Detects when another element covers the center point of a focused element. This is a
-single-point overlap heuristic, not a measurement of the covered area.
+Detects when a focused element is not visible because other content covers it. The
+verdict follows WCAG 2.4.11 (AA): an element is obscured only when it is _entirely_
+hidden, so a cover that leaves part of it visible passes.
 
 ## How it works
 
 For each focused element during the tab crawl, the crawler:
 
-1. Gets the element's bounding rectangle
-2. Calculates the center point of the element
-3. Uses `document.elementFromPoint()` at that center
-4. If the topmost element at that point is unrelated to the focused element, the
-   element is considered obscured.
+1. Samples five points (centre and four inner corners) with `document.elementsFromPoint()`,
+   with `pointer-events` forced on so non-interactive overlays are seen too.
+2. Applies a style check: anything stacked above the element that paints (background,
+   image, border, shadow, text, or a painting `::before`/`::after` on an ancestor)
+   counts as a cover. Transparent, `opacity` below 0.1 and `visibility:hidden` covers
+   do not.
+3. Elements with anything stacked above them are then re-focused and pixel-probed: the
+   element's padded region is screenshotted as-is and again with the element set to
+   `visibility:hidden`. Identical renderings mean the element contributes no visible
+   pixels, so it is covered, whatever the mechanism.
 
-Partial overlap away from the center can be missed, and an intentional child/ancestor
-relationship is not flagged.
+The pixel probe overrides the style check when it can decide. When it cannot (the
+element paints nothing of its own, a capture fails, or focus will not stay on the
+element) the style result stands. Elements with nothing stacked above them are not
+probed.
 
 ## Examples
 

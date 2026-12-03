@@ -10,8 +10,12 @@
 ## What it checks
 
 For each attempted activation, focus must remain on the original control or move to a
-visible interactive or managed target. Lost focus and unexpected noninteractive focus
-are failures.
+visible interactive or managed target. Lost focus, unexpected noninteractive focus and
+an invisible focused element are failures.
+
+"Visible" is checked by style (effective opacity, size, off-screen position, clipping)
+and then by the same pixel probe as `focus-not-obscured`, so a control covered by an
+overlay or painted in the background colour fails with reason `focus-invisible`.
 
 The rule requires interaction testing to be enabled. Without interaction data it passes
 with no violations, which means “not tested,” not that activation behavior is valid.
@@ -19,7 +23,7 @@ with no violations, which means “not tested,” not that activation behavior i
 ## Eligible controls
 
 Candidates come from the recorded focus sequence and include buttons,
-`role="button"`, and button/checkbox/radio inputs. The configured action list can
+`role="button"`, and button/checkbox/radio/submit/reset inputs. The configured action list can
 contain `click`, `enter`, and `space`.
 
 Default safeguards:
