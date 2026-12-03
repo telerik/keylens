@@ -28,11 +28,12 @@ Interaction testing checks post-activation focus for eligible controls; it does 
 recrawl every resulting state or verify full widget keyboard patterns. Use
 state-specific URLs or fixtures and manual tests for overlays and composite widgets.
 
-The skip-link probe recognizes text patterns among the first five focus stops. Its
-functional pass establishes that focus moves away from the document or body after
-Enter. It records a main-content selector when the target is main content or a
-descendant, but it also accepts other focused targets and does not prove that the
-destination matches the link's fragment target.
+The skip-link probe recognizes English text patterns among the first five focus stops
+and only activates same-page `#fragment` links. After Enter it checks that focus moves,
+or (for a native jump to a non-focusable target) that the next Tab lands inside the
+target. When a script moves focus directly, it records the target but does not prove it
+matches the link's fragment. A skip link that works in an unusual way can still be
+judged incorrectly.
 
 ## Iframes and shadow DOM
 
@@ -55,8 +56,11 @@ presets and a generic heuristic fallback. This is best-effort, not exhaustive:
   localized/non-English banner (including consent screens served in a different
   language based on the visitor's geolocation, independent of browser locale) may not
   be dismissed unless a dedicated preset is added for that CMP.
-- The heuristic can occasionally click the wrong control, or none, on non-CMP overlays
-  that happen to mention "cookie"/"consent"/"privacy" text.
+- The heuristic only considers a fixed/sticky container that mentions cookie, consent
+  or GDPR, has no `<main>`/`<h1>`, and holds under 1500 characters of text. It clicks only
+  a button whose whole label is a consent phrase (for example "Accept all", "Reject
+  all"), so wording such as "Accept and continue" or "Allow selection" is left alone.
+  It can still occasionally click the wrong control on a non-CMP overlay.
 - A dismissal is only marked `verified` if the container becomes hidden/detached within
   its timeout; some CMPs animate closed slower than that window, so a real dismissal can
   still be reported as unverified.
@@ -145,11 +149,27 @@ screen position at all. It cannot understand intended reading order, component
 semantics, responsive relationships, or legitimate alternate sequences that also
 reorder DOM content. Treat findings as review prompts.
 
+## Visibility checks
+
+`focus-not-obscured` and the visibility part of `focus-after-interaction` rely on a
+pixel probe that compares the element shown and hidden. It cannot decide when an
+element paints nothing of its own (no text, background, border or outline), when a
+capture fails, or when page scripts keep moving focus; the style-based result is used
+instead. Elements with nothing stacked above them at five sample points are not
+probed, so a cover that sits only between those points is caught by the style check
+alone. Animations are fast-forwarded before the `focus-not-obscured` probe but not before the post-click probe, so an animated cover there can give a false pass. Shadow DOM, video and canvas content are
+untested. A target that is only partly covered passes, following WCAG 2.4.11 (AA), not
+the stricter 2.4.12 (AAA).
+
 ## Bounded and incomplete audits
 
 `maxTabs`, Tab timeouts, capture budgets, interaction limits, phase deadlines, and
 aborts intentionally bound work. An incomplete Tab cycle may indicate
-a trap, a large page, unstable focus, or simply an insufficient limit. Skipped captures
+a trap, a large page, unstable focus, or simply an insufficient limit. When the limit
+ends a crawl that was still finding new elements, the report sets
+`crawl.truncatedByLimit` and unvisited native controls are not called unreachable.
+The crawl also ends early after five Tab presses with nothing focusable, or after
+repeated presses on the same element (a trap, reported once). Skipped captures
 reduce visual-rule coverage.
 
 A rule evaluator failure is reported separately from a violation, sets
