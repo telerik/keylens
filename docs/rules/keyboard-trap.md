@@ -18,7 +18,10 @@ not run a separate Shift+Tab escape test.
 
 ## How it works
 
-1. **Consecutive duplicate detection**: If the same element selector appears consecutively in the focus sequence, focus is likely trapped.
+1. **Stuck focus detection**: If focus stays on one element for more than 16 consecutive
+   Tab presses and the crawl never gets out, focus is trapped. Shorter runs are normal:
+   date, time and media controls and shadow hosts take several Tab stops while the page
+   still reports the same active element. The trap is reported once.
 2. **Incomplete cycle warning**: If the tab cycle never returns to the first element
    within `maxTabs` attempts, a warning is raised. Large or changing pages and timed-out
    Tab presses can also cause this warning.
