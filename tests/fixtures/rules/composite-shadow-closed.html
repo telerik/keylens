@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BL06b</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#x">Before</a><my-toolbar></my-toolbar><a href="#y">After</a>
+    <script>
+      customElements.define(
+        "my-toolbar",
+        class extends HTMLElement {
+          connectedCallback() {
+            var r = this.attachShadow({ mode: "closed" });
+            r.innerHTML =
+              "<button>Cut</button> <button>Copy</button> <button>Paste</button>";
+          }
+        },
+      );
+    </script>
+  </body>
+</html>

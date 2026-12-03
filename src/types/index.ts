@@ -569,6 +569,9 @@ export interface CrawlResult {
    */
   truncatedByLimit?: boolean;
 
+  /** Focus stayed on one element for more presses than any composite control needs: a real single-element trap. */
+  focusStuck?: boolean;
+
   /** Asset containing the page screenshot */
   pageScreenshotAssetId?: string;
 

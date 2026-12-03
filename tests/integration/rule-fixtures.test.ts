@@ -36,12 +36,12 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
       }),
   );
 
-  async function run(fixture: string, interactions = false) {
+  async function run(fixture: string, interactions = false, maxTabs = 10) {
     current = fixture;
     return audit(url, {
       ...DEFAULT_CONFIG,
       reporters: [],
-      maxTabs: 10,
+      maxTabs,
       tabDelay: 20,
       waitAfterLoad: 50,
       interactions: { ...DEFAULT_CONFIG.interactions, enabled: interactions },
@@ -59,6 +59,9 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
       ["fp-spinbutton-helpers", "passed"],
       ["fp-modal-dialog-open", "passed"],
       ["fp-many-links", "passed"],
+      ["fp-hidden-controls", "passed"],
+      ["fp-closed-details-summary-reachable", "passed"],
+      ["fp-control-open-details-unreachable", "failed"],
       ["fp-control-plain-unreachable-div", "failed"],
       ["fp-control-tabindex-minus-one-button", "failed"],
       ["fp-control-grid-header", "failed"],
@@ -77,6 +80,24 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     });
   });
 
+  describe("native composite controls and shadow hosts", () => {
+    it.each([
+      ["composite-shadow-open", "passed"],
+      ["composite-shadow-closed", "passed"],
+      ["composite-date", "passed"],
+      ["composite-time", "passed"],
+      ["composite-datetime-local", "passed"],
+      ["composite-video", "passed"],
+      ["composite-audio", "passed"],
+      ["composite-date-time-sequence", "passed"],
+      ["composite-control-date-trap", "failed"],
+      ["composite-control-shadow-trap", "failed"],
+    ])("%s -> %s", async (name, expected) => {
+      const report = await run(name, false, 40);
+      expect(status(report, "keyboard-trap")).toBe(expected);
+    });
+  });
+
   describe("crawl early exit", () => {
     it("ends quickly on a page with nothing focusable", async () => {
       const started = Date.now();
@@ -88,8 +109,8 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     });
 
     it("stops a single-element trap after a few presses and reports it once", async () => {
-      const report = await run("first-control-trap");
-      expect(report.focusSequence?.length ?? 0).toBeLessThanOrEqual(6);
+      const report = await run("first-control-trap", false, 100);
+      expect(report.focusSequence?.length ?? 0).toBeLessThanOrEqual(20);
       const rule = report.rules.find((r) => r.ruleId === "keyboard-trap")!;
       expect(
         rule.violations.filter((v) => v.severity === "error"),
@@ -101,7 +122,7 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     it.each(["first-control-trap", "mid-page-trap", "last-element-trap"])(
       "fails for %s",
       async (fixture) => {
-        const report = await run(fixture);
+        const report = await run(fixture, false, 40);
         expect(status(report, "keyboard-trap")).toBe("failed");
         expect(report.crawl.cycleCompleted).toBe(false);
         const rule = report.rules.find((r) => r.ruleId === "keyboard-trap")!;

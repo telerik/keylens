@@ -417,8 +417,22 @@ export const GET_INTERACTIVE_ELEMENTS_SCRIPT = `
       return null;
     };
 
+    // Content of a closed <details> is not rendered for users, even when the
+    // browser still lays it out (newer Chromium keeps it in the flow). Only
+    // the summary itself stays operable.
+    const isInClosedDetails = (el) => {
+      for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) {
+        if (d.open) continue;
+        const summary = Array.from(d.children).find((c) => c.tagName === 'SUMMARY');
+        if (summary && summary.contains(el)) continue;
+        return true;
+      }
+      return false;
+    };
+
     return Array.from(elements)
       .filter((el) => {
+        if (isInClosedDetails(el)) return false;
         if (modalDialog && !modalDialog.contains(el)) return false;
         if (isStaticHeader(el)) return false;
         const style = window.getComputedStyle(el);

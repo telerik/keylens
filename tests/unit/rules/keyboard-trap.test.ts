@@ -68,6 +68,46 @@ describe("KeyboardTrapRule", () => {
     ]);
   });
 
+  it("does not flag a composite control that held focus for several stops then released it", async () => {
+    const at = (n: number, sel: string) =>
+      makeFocusedElement({ tabIndex: n, selector: sel });
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        focusSequence: [
+          at(1, "#before"),
+          at(2, "#date"),
+          at(3, "#date"),
+          at(4, "#date"),
+          at(5, "#after"),
+        ],
+        cycleCompleted: true,
+        focusStuck: false,
+      }),
+    );
+    expect(result.violations).toHaveLength(0);
+  });
+
+  it("flags only the run the crawl could not leave", async () => {
+    const at = (n: number, sel: string) =>
+      makeFocusedElement({ tabIndex: n, selector: sel });
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        focusSequence: [
+          at(1, "#date"),
+          at(2, "#date"),
+          at(3, "#b"),
+          at(4, "#trap"),
+          at(5, "#trap"),
+          at(6, "#trap"),
+        ],
+        cycleCompleted: false,
+        focusStuck: true,
+      }),
+    );
+    const errors = result.violations.filter((v) => v.severity === "error");
+    expect(errors.map((v) => v.elements[0].selector)).toEqual(["#trap"]);
+  });
+
   it("should warn when tab cycle does not complete", async () => {
     const result = await rule.evaluate(
       makeCrawlResult({

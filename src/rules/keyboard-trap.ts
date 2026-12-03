@@ -18,7 +18,8 @@ export class KeyboardTrapRule implements Rule {
 
   async evaluate(crawlResult: CrawlResult): Promise<RuleResult> {
     const violations: RuleResult["violations"] = [];
-    const { focusSequence, cycleCompleted, truncatedByLimit } = crawlResult;
+    const { focusSequence, cycleCompleted, truncatedByLimit, focusStuck } =
+      crawlResult;
 
     // Check for consecutive duplicate elements (focus stuck); a run of the
     // same element is one trap, reported once.
@@ -37,6 +38,16 @@ export class KeyboardTrapRule implements Rule {
           focusSequence[end + 1].selector === curr.selector
         ) {
           end++;
+        }
+        // Composite controls (date inputs, media controls, shadow hosts) hold
+        // document.activeElement across several Tab stops, then let go. Only
+        // a run the crawl never got out of is a trap.
+        if (
+          focusStuck !== undefined &&
+          !(focusStuck && end === focusSequence.length - 1)
+        ) {
+          i = end;
+          continue;
         }
         violations.push({
           ruleId: this.id,
