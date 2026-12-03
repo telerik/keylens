@@ -1211,6 +1211,14 @@ async function captureLiveElementScreenshot(
   }
 }
 
+/** Whether the element matching `selector` is the active element (selector passed as data, never spliced into script text). */
+async function holdsFocus(page: Page, selector: string): Promise<boolean> {
+  return page.evaluate((sel: string) => {
+    const t = document.querySelector(sel);
+    return !!t && document.activeElement === t;
+  }, selector);
+}
+
 /**
  * Focuses `selector` and confirms it actually holds focus. Page scripts can
  * move focus after a delay (e.g. a roving-tabindex widget that refocuses
@@ -1223,12 +1231,11 @@ async function focusAndHold(
   selector: string,
   settleMs: number,
 ): Promise<boolean> {
-  const holds = `(() => { const t = document.querySelector(${JSON.stringify(selector)}); return !!t && document.activeElement === t; })()`;
   for (let attempt = 0; attempt < 3; attempt++) {
     await page.locator(selector).first().focus({ timeout: 2000 });
     // Cheap first check; wait longer only when something stole focus.
     await page.waitForTimeout(attempt === 0 ? settleMs : 150 * attempt);
-    if ((await page.evaluate(holds)) === true) return true;
+    if (await holdsFocus(page, selector)) return true;
   }
   return false;
 }
@@ -1280,14 +1287,12 @@ async function confirmMissingFocusIndicators(
       const focusedShot = await captureLiveElementScreenshot(page, el.selector);
       if (!focusedShot) continue;
       // Focus moved during the capture: the shot is not of the focused state.
-      const stillFocused = await page.evaluate(
-        `(() => { const t = document.querySelector(${JSON.stringify(el.selector)}); return !!t && document.activeElement === t; })()`,
-      );
-      if (stillFocused !== true) continue;
+      if (!(await holdsFocus(page, el.selector))) continue;
 
-      await page.evaluate(
-        `(() => { const target = document.querySelector(${JSON.stringify(el.selector)}); if (target) target.blur(); })()`,
-      );
+      await page.evaluate((sel: string) => {
+        const target = document.querySelector(sel);
+        if (target instanceof HTMLElement) target.blur();
+      }, el.selector);
       await page.waitForTimeout(config.tabDelay);
       await page.evaluate(SETTLE_MOTION_SCRIPT);
       const unfocusedShot = await captureLiveElementScreenshot(
