@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+  </head>
+  <body>
+    <a href="#x">Before</a> <input type="date" id="d" /> <a href="#y">After</a>
+    <script>
+      d.addEventListener("keydown", (e) => {
+        if (e.key === "Tab") e.preventDefault();
+      });
+    </script>
+  </body>
+</html>

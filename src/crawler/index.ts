@@ -357,7 +357,7 @@ export async function crawlPage(
 
     // Crawl the tab order
     logger.info("Crawling tab order...");
-    const { focusSequence, cycleCompleted, truncatedByLimit } =
+    const { focusSequence, cycleCompleted, truncatedByLimit, focusStuck } =
       await crawlTabOrder(page, config, signal, url, onEvent, eventStartedAt);
     logger.debug(
       `Recorded ${focusSequence.length} focused elements, cycle completed: ${cycleCompleted}`,
@@ -481,6 +481,7 @@ export async function crawlPage(
       interactiveElements,
       cycleCompleted,
       truncatedByLimit,
+      focusStuck,
       pageScreenshotAssetId: extracted.pageScreenshotAssetId,
       assets: extracted.assets,
       crawlDuration: duration,
@@ -834,8 +835,13 @@ function emitCrawlProgress(
 /** Consecutive Tab presses with no focus anywhere before concluding the page has no focusable content. */
 const EMPTY_PAGE_TAB_LIMIT = 5;
 
-/** Consecutive presses landing on the same element before the crawl stops as trapped. */
-const TRAP_REPEAT_LIMIT = 3;
+/**
+ * Consecutive presses landing on the same element before the crawl stops as
+ * trapped. Native composite controls (date/time inputs, media controls) and
+ * shadow hosts legitimately take several Tab stops while document.activeElement
+ * stays the same element, so this must exceed their internal stop count.
+ */
+const TRAP_REPEAT_LIMIT = 16;
 
 async function crawlTabOrder(
   page: Page,
@@ -848,6 +854,7 @@ async function crawlTabOrder(
   focusSequence: FocusedElement[];
   cycleCompleted: boolean;
   truncatedByLimit: boolean;
+  focusStuck: boolean;
 }> {
   const focusSequence: FocusedElement[] = [];
   let cycleCompleted = false;
@@ -855,6 +862,7 @@ async function crawlTabOrder(
   let focusLeftSinceLastStop = false;
   let consecutiveNoFocus = 0;
   let consecutiveRepeats = 0;
+  let focusStuck = false;
   let presses = 0;
   let lastStopWasNew = false;
   const seenSelectors = new Set<string>();
@@ -933,7 +941,10 @@ async function crawlTabOrder(
     consecutiveNoFocus = 0;
     consecutiveRepeats = repeatsPreviousStop ? consecutiveRepeats + 1 : 0;
     // Focus is stuck on one element; more presses only repeat the finding.
-    if (consecutiveRepeats > TRAP_REPEAT_LIMIT) break;
+    if (consecutiveRepeats > TRAP_REPEAT_LIMIT) {
+      focusStuck = true;
+      break;
+    }
     lastStopWasNew = !seenSelectors.has(elementInfo.selector);
     seenSelectors.add(elementInfo.selector);
     if (firstSelector === null) {
@@ -1139,7 +1150,7 @@ async function crawlTabOrder(
   // reaching new elements.
   const truncatedByLimit =
     !cycleCompleted && presses >= config.maxTabs && lastStopWasNew;
-  return { focusSequence, cycleCompleted, truncatedByLimit };
+  return { focusSequence, cycleCompleted, truncatedByLimit, focusStuck };
 }
 
 function extractCapturedAssets(
