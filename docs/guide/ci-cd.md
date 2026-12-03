@@ -1,3 +1,7 @@
+---
+description: "Run Keylens keyboard accessibility audits in CI: exit codes, JSON reports, and pipeline examples."
+---
+
 # CI/CD integration
 
 Keylens has three stable exit classes:

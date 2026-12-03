@@ -1,3 +1,7 @@
+---
+description: "Why positive tabindex values break focus order (WCAG 2.4.3) and how Keylens detects them."
+---
+
 # Tabindex Abuse
 
 | Property | Value                                                                             |

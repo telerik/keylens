@@ -1,3 +1,7 @@
+---
+description: "Find focused elements hidden behind sticky headers or overlays (WCAG 2.4.11 Focus Not Obscured)."
+---
+
 # Focus Not Obscured
 
 | Property | Value                                                                                                    |

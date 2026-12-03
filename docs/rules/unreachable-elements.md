@@ -1,3 +1,7 @@
+---
+description: "Find interactive elements that keyboard users can't reach with Tab (WCAG 2.1.1), with selectors and fixes."
+---
+
 # Unreachable Elements
 
 | Property | Value                                                                       |

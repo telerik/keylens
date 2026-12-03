@@ -1,3 +1,7 @@
+---
+description: "All Keylens keyboard accessibility rules, the WCAG criteria they map to, and their severity."
+---
+
 # Rules
 
 Keylens runs a set of rules against the keyboard focus sequence it captures from your page. Each rule checks for a specific category of keyboard accessibility issue.

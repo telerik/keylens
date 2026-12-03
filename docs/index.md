@@ -30,22 +30,9 @@ features:
 
 ## Why runtime keyboard testing?
 
-Static analysis can identify interactive elements and inspect their semantics. Keylens
-adds the missing runtime question: **can a person actually move through the page with a
-keyboard?**
-
-<div class="keylens-comparison">
-  <article>
-    <span class="keylens-comparison-label">Static analysis</span>
-    <h3>What the markup allows</h3>
-    <p>Inspect roles, names, states, and relationships in the rendered DOM.</p>
-  </article>
-  <article>
-    <span class="keylens-comparison-label">Keylens</span>
-    <h3>What the browser delivers</h3>
-    <p>Press Tab, observe focus, and report the controls and states users can reach.</p>
-  </article>
-</div>
+Keylens asks one question: **can a person actually move through the page with a
+keyboard?** It presses Tab in a real browser, observes where focus goes, and reports the
+controls and states users can reach.
 
 ## Built for CI and local debugging
 

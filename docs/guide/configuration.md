@@ -1,3 +1,7 @@
+---
+description: "Configure Keylens rules, profiles, timeouts, capture limits, and cookie-banner handling."
+---
+
 # Configuration
 
 Generate a starter file:

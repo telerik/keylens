@@ -1,3 +1,7 @@
+---
+description: "Catch Tab order that jumps far from DOM order (WCAG 2.4.3 Focus Order) and learn how to fix it."
+---
+
 # Focus Order Mismatch
 
 | Property | Value                                                                             |

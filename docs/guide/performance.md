@@ -1,3 +1,7 @@
+---
+description: "Tune Keylens speed and accuracy with execution profiles, Tab limits, and resource budgets."
+---
+
 # Performance and resource budgets
 
 Keylens performance is primarily driven by Tab count and delay, page settling,

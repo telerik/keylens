@@ -1,3 +1,7 @@
+---
+description: "Use the Keylens MCP server so AI agents can run keyboard navigation audits and look up rule guidance."
+---
+
 # MCP server
 
 The Model Context Protocol server uses stdio and is exposed as a separate executable
