@@ -1483,7 +1483,10 @@ async function discoverInteractiveElements(
 }
 
 const DESTRUCTIVE_CONTROL_PATTERN =
-  /\b(delete|remove|destroy|erase|purchase|buy|pay|checkout|submit order|sign out|log out|cancel|discard|trash|unsubscribe|deactivate|terminate|revoke|withdraw|transfer|send (payment|money|funds)|löschen|supprimer|eliminar|borrar|annuler|cancelar)\b|🗑/i;
+  /\b(delete|remove|destroy|purchase|buy|pay|checkout|submit order|sign out|log out)\b/i;
+
+/** HTTP methods that read but never write; everything else is blocked during interaction cases. */
+const SAFE_REQUEST_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function interactionElement(
   element: FocusedElement,
@@ -1699,7 +1702,14 @@ async function crawlInteractions(
 
       let navigationBlocked = false;
       const blockNavigation = async (route: Route) => {
+        // Whatever a control is called, nothing it triggers may change state
+        // on a server: scripted fetch/XHR/beacon writes are dropped.
+        if (!SAFE_REQUEST_METHODS.has(route.request().method())) {
+          await route.abort("blockedbyclient");
+          return;
+        }
         if (
+          interactions.navigation === "block" &&
           route.request().isNavigationRequest() &&
           route.request().frame() === page.mainFrame()
         ) {
@@ -1764,9 +1774,7 @@ async function crawlInteractions(
           });
           continue;
         }
-        if (interactions.navigation === "block") {
-          await page.route("**/*", blockNavigation);
-        }
+        await page.route("**/*", blockNavigation);
 
         await locator.focus({ timeout: interactions.timeout });
         if (action === "click") {
@@ -1913,9 +1921,7 @@ async function crawlInteractions(
           duration: Date.now() - startedAt,
         });
       } finally {
-        if (interactions.navigation === "block") {
-          await page.unroute("**/*", blockNavigation).catch(() => undefined);
-        }
+        await page.unroute("**/*", blockNavigation).catch(() => undefined);
       }
     }
   }
