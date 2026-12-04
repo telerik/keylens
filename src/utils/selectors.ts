@@ -20,8 +20,15 @@ export const GET_UNIQUE_SELECTOR_SCRIPT = `
     const cache = window.__klrSelectorCache;
     if (cache.has(element)) return cache.get(element);
 
+    // An id only identifies an element when it is unique in the document;
+    // duplicate ids are invalid HTML but common, and a shared selector makes
+    // different elements indistinguishable (e.g. looking like a finished Tab
+    // cycle).
+    const isUniqueId = (el) =>
+      !!el.id && document.querySelectorAll('#' + CSS.escape(el.id)).length === 1;
+
     let result;
-    if (element.id) {
+    if (isUniqueId(element)) {
       result = '#' + CSS.escape(element.id);
     } else {
       const parts = [];
@@ -30,7 +37,7 @@ export const GET_UNIQUE_SELECTOR_SCRIPT = `
       while (current && current !== document.body && current !== document.documentElement) {
         let selector = current.tagName.toLowerCase();
 
-        if (current.id) {
+        if (isUniqueId(current)) {
           selector = '#' + CSS.escape(current.id);
           parts.unshift(selector);
           break;
