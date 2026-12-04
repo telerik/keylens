@@ -394,6 +394,8 @@ export const GET_INTERACTIVE_ELEMENTS_SCRIPT = `
       const role = getEffectiveRole(el);
       if (role !== 'columnheader' && role !== 'rowheader') return false;
       if (el.hasAttribute('tabindex')) return false;
+      // A sortable header is a control: sorting must be keyboard-operable.
+      if (el.hasAttribute('aria-sort')) return false;
       return !el.closest('[role="grid"], [role="treegrid"]');
     };
 
