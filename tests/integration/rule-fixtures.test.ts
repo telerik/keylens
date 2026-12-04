@@ -127,6 +127,19 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     });
   });
 
+  describe("no cap on pixel confirmation", () => {
+    it("still finds a missing indicator after 70 elements with indicators", async () => {
+      const report = await run("indicator-missing-after-many", false, 100);
+      const rule = report.rules.find(
+        (r) => r.ruleId === "missing-focus-indicator",
+      )!;
+      const errors = rule.violations.filter((v) => v.severity === "error");
+      expect(errors.flatMap((v) => v.elements.map((e) => e.selector))).toEqual([
+        "#bad",
+      ]);
+    });
+  });
+
   describe("faint focus rings", () => {
     const severities = (report: AuditReport) =>
       report.rules
