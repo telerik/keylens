@@ -12,8 +12,8 @@ description: "Check for a skip link and verify it actually moves focus to main c
 
 ## What it checks
 
-Looks for a skip-navigation link and checks that activation takes keyboard users to the
-link's target.
+Finds a skip-navigation link by what it does, not what it says, and checks that activation
+takes keyboard users to the link's target.
 
 ## How it works
 
@@ -23,19 +23,21 @@ Keylens uses two detection methods, preferring the functional test when availabl
 
 Before the main tab crawl, the crawler:
 
-1. Tabs through the first 5 focusable elements.
-2. Recognises a skip link by **structure**, in any language: a same-page `<a href="#id">` whose
-   target is the main landmark (or a wrapper of it), the first `<h1>`, or an anchor placed right
-   before the content. English wording ("skip to content", "jump to main") is a second signal,
-   and is also what recognises a `<a href="#">` link driven by a script, or a link to a
-   section inside `<main>`. Router links (`#/route`), links to other pages, and buttons are
-   never activated.
-3. Presses **Enter** on it. If a handler navigates away, the crawler returns to the audited
-   page, and the URL hash is restored afterwards.
-4. Records where focus went. When focus stays on the link (or resets to the body), as it
-   does for a native jump to a non-focusable target, the crawler presses **Tab** once and
-   looks at where focus lands. Focus must end up **in the target or after it** in document
-   order. Landing before it (a header search box, say) or nowhere (a prevented jump) fails.
+1. Looks at the first two focusable elements. Skip links sit there; anything later is ordinary
+   navigation.
+2. Considers only a same-page `<a href="#id">` whose target exists further down the page. There is
+   no wording involved, so it works in any language. Router links (`#/route`), links to other pages,
+   script-driven `href="#"` links and buttons are never pressed, because they could act on the page
+   under test.
+3. Presses **Enter** on each candidate. If a handler navigates away, the crawler returns to the
+   audited page, and the URL hash is restored afterwards.
+4. Records where focus went. When focus stays on the link (or resets to the body), as it does for a
+   native jump to a non-focusable target, the crawler presses **Tab** once and looks at where focus
+   lands. Focus must end up **in the target or after it** in document order. Landing before it (a
+   header search box, say) or nowhere (a prevented jump) fails.
+5. A candidate counts as a skip link when its target is the main landmark (or a wrapper of it), the
+   first `<h1>`, or an anchor placed right before the content, or when pressing it really bypasses
+   at least three focusable elements.
 
 **Results:**
 

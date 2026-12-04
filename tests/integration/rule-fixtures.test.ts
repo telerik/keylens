@@ -387,18 +387,37 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
       ["skip-german-wording", "passed"],
       ["skip-bulgarian-wording", "passed"],
       ["skip-french-structural", "passed"],
-      ["skip-bare-hash-handler", "passed"],
       ["skip-target-heading", "passed"],
       ["skip-target-empty-anchor", "passed"],
       ["skip-heading-works-with-nav", "passed"],
       ["skip-handler-wrong-target", "failed"],
       ["skip-control-heading-noop", "failed"],
       ["skip-control-missing-target", "failed"],
+      ["skip-inside-main-no-wording", "passed"],
+      ["skip-second-stop", "passed"],
+      ["skip-after-positive-tabindex", "passed"],
+      ["skip-control-short-jump", "failed"],
       ["skip-control-missing-with-nav", "failed"],
-      ["skip-control-section-nav", "failed"],
     ])("%s -> %s", async (name, expected) => {
       const report = await run(name);
       expect(status(report, "skip-link")).toBe(expected);
+    });
+
+    it('does not press a script-driven href="#" link (documented gap: reported as missing)', async () => {
+      const report = await run("skip-bare-hash-handler");
+      expect(status(report, "skip-link")).toBe("failed");
+    });
+
+    it("treats a first-stop jump link that bypasses the navigation as a skip link", async () => {
+      const report = await run("skip-control-section-nav");
+      expect(status(report, "skip-link")).toBe("passed");
+    });
+
+    it("recognises a localized skip link into main with no wording at all", async () => {
+      const report = await run("skip-german-wording");
+      expect(report.rules.find((r) => r.ruleId === "skip-link")!.status).toBe(
+        "passed",
+      );
     });
 
     it("does not activate a hash-router link or crawl another view", async () => {

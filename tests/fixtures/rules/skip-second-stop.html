@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      .skip {
+        position: absolute;
+        left: -9999px;
+      }
+      .skip:focus {
+        left: 8px;
+        top: 8px;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#home-x">Logo</a><a class="skip" href="#c">Saltar</a>
+    <header>
+      <nav>
+        <a href="#n1">Home</a> <a href="#n2">Products</a>
+        <a href="#n3">Pricing</a> <a href="#n4">Docs</a>
+      </nav>
+    </header>
+    <main id="c" tabindex="-1">
+      <h1>T</h1>
+      <a href="#m">In main</a>
+    </main>
+  </body>
+</html>

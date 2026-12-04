@@ -32,15 +32,15 @@ Interaction testing checks post-activation focus for eligible controls; it does 
 recrawl every resulting state or verify full widget keyboard patterns. Use
 state-specific URLs or fixtures and manual tests for overlays and composite widgets.
 
-The skip-link probe looks at the first five focus stops. It recognizes a skip link by
-structure (a same-page `#fragment` link whose target is the main landmark, the first `<h1>`,
-or an anchor right before the content), so non-English links work. A link to a section
-_inside_ `<main>`, and a `<a href="#">` driven by a script, are only recognized by English
-wording, so such a link in another language is reported as missing. Router links
-(`#/route`) are never activated. After Enter (and one Tab when focus stays on the link) focus
-must be in the target or after it; a script that focuses something later in the page than
-the content would pass. No skip link is reported only when at least three focusable
-elements precede the content.
+The skip-link probe looks at the first two focus stops and recognizes a skip link by what it
+does, with no wording: a same-page `#fragment` link whose target is where the main content
+starts, or which really bypasses at least three focusable elements. It works in any language.
+A skip link written as `<a href="#">` with a click handler is not recognized and is reported as
+missing, because pressing it could run arbitrary page code; use a real `#id` target. A jump link
+at the very top of a page that bypasses the navigation counts as a skip link. After Enter (and
+one Tab when focus stays on the link) focus must be in the target or after it, so a script that
+focuses something later in the page than the content would pass. "No skip link" is reported only
+when at least three focusable elements precede the content.
 
 ## Iframes and shadow DOM
 

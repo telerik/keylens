@@ -23,7 +23,6 @@ import type {
   InteractionSummary,
   RovingTabindexGroupResult,
 } from "../types/index.js";
-import { SKIP_LINK_PATTERNS } from "../utils/constants.js";
 import { applyPrepareCookies, preparePage } from "./prepare.js";
 import {
   getRovingArrowKeys,
@@ -649,8 +648,9 @@ const SKIP_LINK_ANALYSIS_SCRIPT = `(() => {
     try { id = decodeURIComponent(id); } catch (e) {}
     target = document.getElementById(id) || document.getElementsByName(id)[0] || null;
   }
+  const forward = !!target && !target.contains(link) && follows(link, target);
   let mainLike = false;
-  if (target && !target.contains(link) && follows(link, target)) {
+  if (forward) {
     // Only the main landmark itself (or a wrapper of it) counts: a link to a
     // section inside main is indistinguishable from navigation to it.
     if (main && (target === main || target.contains(main))) mainLike = true;
@@ -664,10 +664,13 @@ const SKIP_LINK_ANALYSIS_SCRIPT = `(() => {
   }
   window.__keylensSkipEl = link;
   window.__keylensSkipRef = target || contentStart || null;
-  return { isLink: true, kind, targetExists: !!target, mainLike, stopsBeforeContent };
+  return { isLink: true, kind, forward, mainLike, stopsBeforeContent };
 })()`;
 
-/** Where focus is now, relative to the skip link's reference target. */
+/**
+ * Where focus is now relative to the skip link's reference target, and how
+ * many focusable elements lie between the link and where focus landed.
+ */
 const SKIP_LINK_LANDING_SCRIPT = `(() => {
   const link = window.__keylensSkipEl;
   const ref = window.__keylensSkipRef;
@@ -675,19 +678,30 @@ const SKIP_LINK_LANDING_SCRIPT = `(() => {
   if (!a || a === document.body || a === document.documentElement || a === link) {
     return { landing: null };
   }
+  const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
+  const visible = (el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0;
+  const skipped = link
+    ? Array.from(document.querySelectorAll(FOCUSABLE)).filter(
+        (f) => f !== link && f !== a && visible(f) &&
+          (link.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+          (a.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING),
+      ).length
+    : 0;
   const label = a.id ? '#' + a.id : a.tagName.toLowerCase();
-  if (!ref) return { landing: 'element', ok: true, label };
-  if (ref === a || ref.contains(a)) return { landing: 'inside', ok: true, label };
+  if (!ref) return { landing: 'element', ok: true, label, skipped };
+  if (ref === a || ref.contains(a)) return { landing: 'inside', ok: true, label, skipped };
   if (ref.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING) {
-    return { landing: 'after', ok: true, label };
+    return { landing: 'after', ok: true, label, skipped };
   }
-  return { landing: 'before', ok: false, label };
+  return { landing: 'before', ok: false, label, skipped };
 })()`;
 
 interface SkipLinkAnalysis {
   isLink: boolean;
   kind?: "bare" | "id" | "other";
-  targetExists?: boolean;
+  /** The `#id` target exists and comes after the link. */
+  forward?: boolean;
+  /** The target is where the main content starts. */
   mainLike?: boolean;
   stopsBeforeContent: number | null;
 }
@@ -696,8 +710,25 @@ interface SkipLinkLanding {
   landing: "inside" | "after" | "before" | "element" | null;
   ok?: boolean;
   label?: string;
+  skipped?: number;
 }
 
+/**
+ * Skip links sit among the first stops; checking more would only find
+ * ordinary navigation.
+ */
+const SKIP_LINK_PROBE_STOPS = 2;
+
+/** A jump that bypasses fewer focusable elements than this is not a skip link. */
+const MIN_STOPS_SKIPPED = 3;
+
+/**
+ * Finds a skip link by behaviour, not wording: a same-page `#id` link among the
+ * first stops that either points at the main content or, when activated,
+ * moves keyboard focus past several focusable elements. Only these links are
+ * ever pressed: router links, links to other pages, script-driven `href="#"`
+ * links and buttons might act on the page under test.
+ */
 async function testSkipLink(
   page: Page,
   tabDelay: number,
@@ -708,62 +739,53 @@ async function testSkipLink(
   await resetSequentialFocus(page, tabDelay);
 
   let stopsBeforeContent: number | undefined;
-  const cleanup = async (restoreUrl?: string) => {
+  const cleanup = async (restoreUrl?: string, refocusLink = false) => {
     // The probe moved the URL hash and the browser's focus starting point;
-    // put the URL back so a later reload starts from the top of the page.
+    // put the URL back so a later reload starts from the top of the page, and
+    // optionally return focus to the link so the next Tab continues from it.
     try {
-      await page.evaluate((u: string | null) => {
-        delete (window as unknown as Record<string, unknown>).__keylensSkipEl;
-        delete (window as unknown as Record<string, unknown>).__keylensSkipRef;
-        if (u) history.replaceState(history.state, "", u);
-      }, restoreUrl ?? null);
+      await page.evaluate(
+        ([u, refocus]: [string | null, boolean]) => {
+          const w = window as unknown as Record<string, unknown>;
+          const link = w.__keylensSkipEl;
+          delete w.__keylensSkipEl;
+          delete w.__keylensSkipRef;
+          if (u) history.replaceState(history.state, "", u);
+          if (refocus && link instanceof HTMLElement) {
+            link.focus({ preventScroll: true });
+          }
+        },
+        [restoreUrl ?? null, refocusLink] as [string | null, boolean],
+      );
     } catch {
       // best effort: a failed cleanup must not fail the audit
     }
   };
 
-  // Tab through first 5 elements looking for a skip link
-  for (let i = 0; i < 5; i++) {
+  for (let stop = 1; stop <= SKIP_LINK_PROBE_STOPS; stop++) {
     throwIfAborted(signal, "crawl", url);
     await page.keyboard.press("Tab");
     await page.waitForTimeout(tabDelay);
 
-    const elementInfo = (await page.evaluate(
+    const info = (await page.evaluate(
       `(${GET_FOCUSED_ELEMENT_INFO_SCRIPT})()`,
     )) as FocusedElementInfo | null;
-
-    if (!elementInfo) continue;
+    if (!info) continue;
 
     const analysis = ((await page.evaluate(SKIP_LINK_ANALYSIS_SCRIPT)) ?? {
       isLink: false,
       stopsBeforeContent: null,
     }) as SkipLinkAnalysis;
     stopsBeforeContent = analysis.stopsBeforeContent ?? stopsBeforeContent;
-    if (!analysis.isLink) continue;
-
-    // A skip link is recognised by structure (a fragment link whose target is
-    // where the main content starts) or, as a second signal, by English
-    // wording. Router links ('#/route') and links to other pages are never
-    // probed, whatever they say: pressing Enter on them would act on, or
-    // leave, the page under test.
-    const looksLikeSkipLink = SKIP_LINK_PATTERNS.some(
-      (pattern) =>
-        pattern.test(elementInfo.accessibleName) ||
-        pattern.test(elementInfo.outerHTML),
-    );
-    const structural = analysis.kind === "id" && analysis.mainLike === true;
-    const byWording =
-      looksLikeSkipLink &&
-      (analysis.kind === "bare" ||
-        (analysis.kind === "id" && analysis.targetExists === true));
-    if (!structural && !byWording) continue;
+    if (!(analysis.isLink && analysis.kind === "id" && analysis.forward)) {
+      continue;
+    }
 
     const element = {
-      selector: elementInfo.selector,
-      accessibleName: elementInfo.accessibleName,
-      outerHTML: elementInfo.outerHTML,
+      selector: info.selector,
+      accessibleName: info.accessibleName,
+      outerHTML: info.outerHTML,
     };
-
     const urlBeforeProbe = page.url();
     await page.keyboard.press("Enter");
     await page.waitForTimeout(tabDelay * 2);
@@ -791,16 +813,22 @@ async function testSkipLink(
       )) as SkipLinkLanding;
     }
 
-    await cleanup(urlBeforeProbe);
+    // It is a skip link when it points at the main content, or when it really
+    // bypasses a block of focusable elements.
+    const bypasses =
+      landing.ok === true && (landing.skipped ?? 0) >= MIN_STOPS_SKIPPED;
+    const isSkipLink = analysis.mainLike === true || bypasses;
+    await cleanup(urlBeforeProbe, !isSkipLink);
+    if (!isSkipLink) continue;
+
     await resetSequentialFocus(page, tabDelay);
 
     // Focus must end up in the target or beyond it. Landing before the target
     // (a header search box, say) means the link does not skip anything.
-    const functionWorks = landing.ok === true;
     return {
       found: true,
       element,
-      functionWorks,
+      functionWorks: landing.ok === true,
       focusTarget:
         landing.landing === "after"
           ? `after ${landing.label}`
