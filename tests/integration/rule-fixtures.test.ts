@@ -123,12 +123,6 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
       const report = await run("interaction-control-under-overlay", true);
       expect(status(report, "focus-after-interaction")).toBe("error");
     });
-
-    it("skips destructive wording beyond the English basics but still tests safe buttons", async () => {
-      const report = await run("interaction-destructive-wording", true);
-      expect(report.crawl.interactions?.skipped).toBe(5);
-      expect(report.crawl.interactions?.attempted).toBe(1);
-    });
   });
 
   describe("crawl early exit", () => {

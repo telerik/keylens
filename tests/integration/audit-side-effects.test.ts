@@ -35,7 +35,7 @@ describe("Integration: a default audit must not act on the page under test", () 
       }),
   );
 
-  async function run(fixture: string) {
+  async function run(fixture: string, interactions = false) {
     current = fixture;
     hits = [];
     const report = await audit(`${base}/page.html`, {
@@ -44,6 +44,7 @@ describe("Integration: a default audit must not act on the page under test", () 
       maxTabs: 10,
       tabDelay: 20,
       waitAfterLoad: 50,
+      interactions: { ...DEFAULT_CONFIG.interactions, enabled: interactions },
     });
     return { report, hits: [...hits] };
   }
@@ -67,5 +68,11 @@ describe("Integration: a default audit must not act on the page under test", () 
   it("still dismisses a real cookie banner (negative control)", async () => {
     const { report } = await run("safe-real-cookie-banner");
     expect(report.crawl.prepare?.dismissals.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it("drops scripted writes in interaction mode however the control is worded", async () => {
+    const { report, hits } = await run("interaction-destructive-wording", true);
+    expect(report.crawl.interactions?.attempted).toBeGreaterThan(0);
+    expect(hits.filter((h) => h.startsWith("/beacon"))).toEqual([]);
   });
 });
