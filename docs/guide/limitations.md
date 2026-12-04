@@ -110,8 +110,10 @@ therefore reported as present, although a keyboard user would see it vanish. Fix
 a second comparison at a stricter threshold checks for a ring that is drawn but barely
 visible (for example a 2px ring at 8% opacity). A hit is reported as a low-contrast
 _warning_, not an error; rings fainter than about 8% are still reported as missing. The
-screenshot confirmation covers up to 40 elements per page; further elements with no style
-change are listed in a warning as unchecked instead of being reported as errors.
+screenshot confirmation covers every element without a style-proven indicator, so its cost
+grows with the number of focusable elements (bounded by `maxTabs`; `timeouts.crawl` can stop
+it). An element that cannot be checked (focus will not stay on it, or the capture fails) is
+listed in a warning as unchecked instead of being reported as an error.
 Elements already reported as covered by `focus-not-obscured` are not judged for an
 indicator. An indicator that blinks (visible only in part of an infinite animation) can
 be missed, because animations are fast-forwarded to their last frame.

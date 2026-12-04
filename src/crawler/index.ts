@@ -1306,14 +1306,8 @@ function extractCapturedAssets(
   };
 }
 
-/** Max elements to re-verify via screenshot in the missing-focus-indicator confirmation pass. */
-const PIXEL_CONFIRMATION_MAX_ELEMENTS = 40;
-
 /** Lets delayed page handlers (e.g. a refocus 100ms after an arrow key) finish before the pixel passes. */
 const PENDING_HANDLER_SETTLE_MS = 250;
-
-/** Cap on pixel-probed focus-not-obscured candidates (suspected violations first). */
-const OBSCURATION_PROBE_MAX_ELEMENTS = 60;
 
 /** Padding (px) around the live bounding box when clipping confirmation screenshots. */
 const PIXEL_CONFIRMATION_PADDING = 20;
@@ -1423,9 +1417,10 @@ async function focusAndHold(
  * element — so a screenshot pixel-diff is the only way to see them.
  *
  * Re-focuses each candidate individually (by selector) and pixel-diffs a
- * padded screenshot of its focused vs. blurred state via pixelmatch. Capped
- * to PIXEL_CONFIRMATION_MAX_ELEMENTS since it's a targeted confirmation pass
- * over already-suspected violations, not a blanket per-element cost.
+ * padded screenshot of its focused vs. blurred state via pixelmatch. Every
+ * candidate is checked (the count is bounded by `maxTabs`, and `timeouts.crawl`
+ * can stop the phase); one that cannot be checked (focus will not hold, the
+ * capture fails) is marked unverified, never reported as an error on no evidence.
  */
 async function confirmMissingFocusIndicators(
   page: Page,
@@ -1448,18 +1443,15 @@ async function confirmMissingFocusIndicators(
   );
   if (candidates.length === 0) return;
 
-  const capped = candidates.slice(0, PIXEL_CONFIRMATION_MAX_ELEMENTS);
-  for (const el of candidates.slice(PIXEL_CONFIRMATION_MAX_ELEMENTS)) {
-    el.focusIndicatorUnverified = true;
-  }
+  for (const el of candidates) el.focusIndicatorUnverified = true;
   logger.debug(
-    `Confirming ${capped.length} of ${candidates.length} possible missing focus indicator(s) via screenshot diff`,
+    `Confirming ${candidates.length} possible missing focus indicator(s) via screenshot diff`,
   );
 
   await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
   await page.waitForTimeout(PENDING_HANDLER_SETTLE_MS);
 
-  for (const el of capped) {
+  for (const el of candidates) {
     throwIfAborted(signal, "crawl", url);
     try {
       if (!(await focusAndHold(page, el.selector, config.tabDelay))) continue;
@@ -1481,6 +1473,7 @@ async function confirmMissingFocusIndicators(
       );
       if (!unfocusedShot) continue;
 
+      el.focusIndicatorUnverified = false;
       el.focusIndicatorPixelConfirmed = hasVisiblePixelDiff(
         focusedShot,
         unfocusedShot,
@@ -1525,13 +1518,12 @@ async function confirmObscuration(
     .sort(
       (a, b) => Number(b.isObscured === true) - Number(a.isObscured === true),
     );
-  const capped = ordered.slice(0, OBSCURATION_PROBE_MAX_ELEMENTS);
-  if (capped.length === 0) return;
+  if (ordered.length === 0) return;
 
   await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
   await page.waitForTimeout(PENDING_HANDLER_SETTLE_MS);
 
-  for (const el of capped) {
+  for (const el of ordered) {
     throwIfAborted(signal, "crawl", url);
     try {
       if (

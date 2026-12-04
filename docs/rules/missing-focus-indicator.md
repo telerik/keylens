@@ -57,9 +57,10 @@ The remaining change is classified:
   stricter threshold runs. A ring that only shows up there (for example 2px at 8% opacity) is
   reported as a _warning_ ("barely visible"), not an error.
 
-The screenshot confirmation covers up to 40 elements per audit. Elements beyond that with no
-style change are listed in a warning as unchecked, not reported as errors. Elements already
-reported by `focus-not-obscured` are skipped.
+The screenshot confirmation covers every element without a style-proven indicator, so it takes
+longer on pages with many focusable elements. An element that cannot be checked is listed in a
+warning as unchecked, not reported as an error. Elements already reported by
+`focus-not-obscured` are skipped.
 
 This runs by default — no flags required — because the crawler already focuses every
 element for real during the tab crawl; reading computed styles twice is inexpensive, and
