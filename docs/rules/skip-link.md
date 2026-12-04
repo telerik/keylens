@@ -12,8 +12,8 @@ description: "Check for a skip link and verify it actually moves focus to main c
 
 ## What it checks
 
-Looks for a skip-navigation pattern and checks that activation takes keyboard users to
-the link's target.
+Looks for a skip-navigation link and checks that activation takes keyboard users to the
+link's target.
 
 ## How it works
 
@@ -23,29 +23,33 @@ Keylens uses two detection methods, preferring the functional test when availabl
 
 Before the main tab crawl, the crawler:
 
-1. Tabs through the first 5 focusable elements
-2. Checks each element against skip link patterns (e.g., "skip to content", "jump to main").
-   Only a same-page `<a href="#…">` link is probed; a purchase button or a link to
-   another page is never activated.
-3. If found, presses **Enter** on the skip link. If a handler navigates away, the
-   crawler returns to the audited page.
+1. Tabs through the first 5 focusable elements.
+2. Recognises a skip link by **structure**, in any language: a same-page `<a href="#id">` whose
+   target is the main landmark (or a wrapper of it), the first `<h1>`, or an anchor placed right
+   before the content. English wording ("skip to content", "jump to main") is a second signal,
+   and is also what recognises a `<a href="#">` link driven by a script, or a link to a
+   section inside `<main>`. Router links (`#/route`), links to other pages, and buttons are
+   never activated.
+3. Presses **Enter** on it. If a handler navigates away, the crawler returns to the audited
+   page, and the URL hash is restored afterwards.
 4. Records where focus went. When focus stays on the link (or resets to the body), as it
-   does for a native jump to a non-focusable target, the crawler presses **Tab** once
-   and checks that focus lands inside the target. A prevented or no-op jump fails
-   because Tab goes to the next control instead.
+   does for a native jump to a non-focusable target, the crawler presses **Tab** once and
+   looks at where focus lands. Focus must end up **in the target or after it** in document
+   order. Landing before it (a header search box, say) or nowhere (a prevented jump) fails.
 
 **Results:**
 
-- Skip link found and focus moves to, or the next Tab lands inside, the target → **Pass**
-- Skip link found but activation does not lead into the target → **Error**
-- No skip link found → **Warning**
+- Skip link found and focus reaches the target or beyond → **Pass**
+- Skip link found but focus does not reach it → **Error**
+- No skip link found → **Warning**, but only when at least three focusable elements come
+  before the main content (or first `<h1>`); a page with nothing to skip needs no skip link
 
 ### Heuristic Fallback
 
 When the functional test is not available, the rule scans the first 5 elements in the focus sequence for skip link patterns in their accessible name or HTML.
 
-When focus moves directly, the check does not prove the destination matches the link's
-fragment; confirm the recorded target manually.
+A link that lands on something after the target passes even if it is not the content you
+intended; confirm the recorded target manually.
 
 ### Skip Link Patterns
 

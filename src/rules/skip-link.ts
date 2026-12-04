@@ -1,6 +1,9 @@
 import type { Rule, CrawlResult, RuleResult } from "../types/index.js";
 import { SKIP_LINK_PATTERNS } from "../utils/constants.js";
 
+/** A page with fewer focusable stops before its content than this needs no skip link. */
+const MIN_STOPS_TO_NEED_SKIP_LINK = 3;
+
 /**
  * Validates the presence and functionality of skip navigation links.
  * Skip links allow keyboard users to bypass repetitive navigation
@@ -23,7 +26,13 @@ export class SkipLinkRule implements Rule {
 
     // If the crawler tested skip link functionality, use that result
     if (skipLinkResult) {
-      if (!skipLinkResult.found) {
+      if (
+        !skipLinkResult.found &&
+        skipLinkResult.stopsBeforeContent !== undefined &&
+        skipLinkResult.stopsBeforeContent < MIN_STOPS_TO_NEED_SKIP_LINK
+      ) {
+        // Nothing worth skipping: a skip link would bypass almost no blocks.
+      } else if (!skipLinkResult.found) {
         violations.push({
           ruleId: this.id,
           ruleName: this.name,
@@ -41,7 +50,7 @@ export class SkipLinkRule implements Rule {
           ruleName: this.name,
           severity: "error",
           message:
-            "Skip link found but does not move focus to main content. The link may be missing an href target, or the target element may not be focusable.",
+            "Skip link found but it does not take keyboard focus to the content it points at (focus stays before the target, or nowhere). Check that the link target exists and that no script moves focus elsewhere.",
           elements: skipLinkResult.element
             ? [
                 {

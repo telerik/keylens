@@ -381,6 +381,34 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     });
   });
 
+  describe("skip-link recognition and verdicts", () => {
+    it.each([
+      ["skip-nothing-to-skip", "passed"],
+      ["skip-german-wording", "passed"],
+      ["skip-bulgarian-wording", "passed"],
+      ["skip-french-structural", "passed"],
+      ["skip-bare-hash-handler", "passed"],
+      ["skip-target-heading", "passed"],
+      ["skip-target-empty-anchor", "passed"],
+      ["skip-heading-works-with-nav", "passed"],
+      ["skip-handler-wrong-target", "failed"],
+      ["skip-control-heading-noop", "failed"],
+      ["skip-control-missing-target", "failed"],
+      ["skip-control-missing-with-nav", "failed"],
+      ["skip-control-section-nav", "failed"],
+    ])("%s -> %s", async (name, expected) => {
+      const report = await run(name);
+      expect(status(report, "skip-link")).toBe(expected);
+    });
+
+    it("does not activate a hash-router link or crawl another view", async () => {
+      const report = await run("skip-router-link");
+      const sequence = (report.focusSequence ?? []).map((f) => f.selector);
+      expect(sequence).not.toContain("#dash-1");
+      expect(sequence).toContain("#home-1");
+    });
+  });
+
   describe("focus-not-obscured", () => {
     it("flags a control covered by an overlay", async () => {
       const report = await run("obscured");
