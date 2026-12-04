@@ -1329,31 +1329,38 @@ async function captureLiveElementScreenshot(
   selector: string,
 ): Promise<Buffer | undefined> {
   try {
-    const locator = page.locator(selector).first();
-    await locator.scrollIntoViewIfNeeded({ timeout: 2000 });
-    let box = await locator.boundingBox();
-    if (!box || box.width <= 0 || box.height <= 0) return undefined;
-    // An element straddling the viewport edge counts as "in view" but its
-    // surroundings (a ring, a sibling line) fall outside the screenshot, so
-    // bring it to the centre when the padded region does not fit.
-    const viewport = page.viewportSize();
-    if (
-      viewport &&
-      (box.y - PIXEL_CONFIRMATION_PADDING < 0 ||
-        box.y + box.height + PIXEL_CONFIRMATION_PADDING > viewport.height)
-    ) {
-      await locator.evaluate((el) =>
-        el.scrollIntoView({ block: "center", inline: "nearest" }),
-      );
-      box = await locator.boundingBox();
-      if (!box || box.width <= 0 || box.height <= 0) return undefined;
-    }
-    const clip = {
-      x: Math.max(0, box.x - PIXEL_CONFIRMATION_PADDING),
-      y: Math.max(0, box.y - PIXEL_CONFIRMATION_PADDING),
-      width: box.width + PIXEL_CONFIRMATION_PADDING * 2,
-      height: box.height + PIXEL_CONFIRMATION_PADDING * 2,
-    };
+    // Measured and scrolled inside the page in one round trip: Playwright's
+    // own scrollIntoViewIfNeeded waits for a rendered frame (~35ms per call),
+    // which dominated the cost of this pass.
+    const clip = await page.evaluate(
+      ([sel, pad]: [string, number]) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        let r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return null;
+        // An element straddling the viewport edge counts as "in view" but its
+        // surroundings (a ring, a sibling line) fall outside the screenshot,
+        // so bring it to the centre when the padded region does not fit.
+        if (
+          r.top - pad < 0 ||
+          r.bottom + pad > window.innerHeight ||
+          r.left - pad < 0 ||
+          r.right + pad > window.innerWidth
+        ) {
+          el.scrollIntoView({ block: "center", inline: "center" });
+          r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return null;
+        }
+        return {
+          x: Math.max(0, r.x - pad),
+          y: Math.max(0, r.y - pad),
+          width: r.width + pad * 2,
+          height: r.height + pad * 2,
+        };
+      },
+      [selector, PIXEL_CONFIRMATION_PADDING] as [string, number],
+    );
+    if (!clip) return undefined;
     return await page.screenshot({ clip, type: "png" });
   } catch {
     return undefined;
