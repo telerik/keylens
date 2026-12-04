@@ -122,7 +122,7 @@ see what was detected.
 
 Interactions are opt-in because activation can mutate data or application state.
 Default safeguards reload before each case, block top-level navigation, exclude labels
-matching a limited destructive-word pattern, cap cases, and apply per-operation and
+matching a limited destructive-word pattern (English plus a few German, French, Spanish and Portuguese words and the trash icon), cap cases, and apply per-operation and
 phase timeouts.
 
 Safeguards are heuristic. They cannot recognize every destructive, financial,

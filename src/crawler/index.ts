@@ -1383,7 +1383,7 @@ async function discoverInteractiveElements(
 }
 
 const DESTRUCTIVE_CONTROL_PATTERN =
-  /\b(delete|remove|destroy|purchase|buy|pay|checkout|submit order|sign out|log out)\b/i;
+  /\b(delete|remove|destroy|erase|purchase|buy|pay|checkout|submit order|sign out|log out|cancel|discard|trash|unsubscribe|deactivate|terminate|revoke|withdraw|transfer|send (payment|money|funds)|löschen|supprimer|eliminar|borrar|annuler|cancelar)\b|🗑/i;
 
 function interactionElement(
   element: FocusedElement,
@@ -1445,6 +1445,33 @@ async function isDestructiveControl(
       .join(" ");
   });
   return DESTRUCTIVE_CONTROL_PATTERN.test(`${accessibleName} ${currentLabel}`);
+}
+
+/**
+ * When a click is intercepted by the control's own <label>, activate the
+ * control through that label. Returns false for any other failure so real
+ * overlays still surface as errors.
+ */
+async function clickViaLabel(
+  locator: Locator,
+  error: unknown,
+): Promise<boolean> {
+  if (!/intercepts pointer events/.test((error as Error).message)) return false;
+  try {
+    return await locator.evaluate((el) => {
+      const labels = Array.from((el as HTMLInputElement).labels ?? []);
+      const label = labels.find(
+        (l) =>
+          (l as HTMLElement).offsetWidth > 0 &&
+          (l as HTMLElement).offsetHeight > 0,
+      );
+      if (!label) return false;
+      (label as HTMLElement).click();
+      return true;
+    });
+  } catch {
+    return false;
+  }
 }
 
 async function resolveInteractionLocator(
@@ -1643,10 +1670,16 @@ async function crawlInteractions(
 
         await locator.focus({ timeout: interactions.timeout });
         if (action === "click") {
-          await locator.click({
-            timeout: interactions.timeout,
-            noWaitAfter: true,
-          });
+          try {
+            await locator.click({
+              timeout: interactions.timeout,
+              noWaitAfter: true,
+            });
+          } catch (clickError) {
+            // A visually hidden control (sr-only input) is operated by its
+            // visible label; clicking that is what a user does.
+            if (!(await clickViaLabel(locator, clickError))) throw clickError;
+          }
         } else {
           await locator.press(action === "enter" ? "Enter" : " ", {
             timeout: interactions.timeout,
@@ -1696,7 +1729,7 @@ async function crawlInteractions(
               const clipped =
                 /rect\\(\\s*0(px)?[ ,]+0(px)?[ ,]+0(px)?[ ,]+0(px)?\\s*\\)/.test(style.clip) ||
                 /^inset\\((50|100)%/.test(style.clipPath);
-              const visible =
+              let visible =
                 rect.width > 0 &&
                 rect.height > 0 &&
                 style.visibility !== "hidden" &&
@@ -1704,6 +1737,19 @@ async function crawlInteractions(
                 opacity >= 0.1 &&
                 !offscreen &&
                 !clipped;
+              // A visually hidden control (sr-only checkbox) is seen through
+              // its visible label, which carries the focus indicator.
+              let viaLabel = false;
+              if (!visible && element.labels && element.labels.length) {
+                viaLabel = Array.from(element.labels).some((label) => {
+                  const r = label.getBoundingClientRect();
+                  const ls = window.getComputedStyle(label);
+                  return r.width > 0 && r.height > 0 &&
+                    ls.visibility !== 'hidden' && ls.display !== 'none' &&
+                    parseFloat(ls.opacity) >= 0.1;
+                });
+                if (viaLabel) visible = true;
+              }
               const interactive = element.matches(
                 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"]),[contenteditable="true"],[role="button"],[role="menuitem"],[role="option"],[role="tab"]'
               );
@@ -1712,17 +1758,18 @@ async function crawlInteractions(
                element.hasAttribute('tabindex') ||
                role === 'dialog' ||
                role === 'alertdialog';
-              return { visible, interactive, managed };
+              return { visible, interactive, managed, viaLabel };
             })()`)) as {
               visible: boolean;
               interactive: boolean;
               managed: boolean;
+              viaLabel: boolean;
             } | null)
           : null;
         // Style checks miss visibility lost to covers or same-colour paint;
         // only a definite "hidden" overrides them (indeterminate keeps them).
         const pixelPresence =
-          focusState?.visible === true
+          focusState?.visible === true && !focusState.viaLabel
             ? await probeFocusedElementPresence(page)
             : "indeterminate";
         const focusVisible =
