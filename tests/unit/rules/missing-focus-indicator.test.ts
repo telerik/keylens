@@ -31,6 +31,78 @@ describe("MissingFocusIndicatorRule", () => {
     expect(result.violations).toHaveLength(0);
   });
 
+  it("reports a barely visible ring as a warning, not an error", async () => {
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        focusSequence: [
+          makeFocusedElement({
+            selector: "#kendo",
+            focusedStyleSnapshot: makeFocusStyleSnapshot(),
+            unfocusedStyleSnapshot: makeFocusStyleSnapshot(),
+            focusIndicatorPixelConfirmed: false,
+            focusIndicatorLowContrast: true,
+          }),
+        ],
+      }),
+    );
+
+    expect(result.violations).toHaveLength(1);
+    expect(result.violations[0].severity).toBe("warning");
+    expect(result.violations[0].elements[0].selector).toBe("#kendo");
+  });
+
+  it("does not report an element as an error when the pixel limit left it unchecked", async () => {
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        focusSequence: [
+          makeFocusedElement({
+            selector: "#late",
+            focusedStyleSnapshot: makeFocusStyleSnapshot(),
+            unfocusedStyleSnapshot: makeFocusStyleSnapshot(),
+            focusIndicatorUnverified: true,
+          }),
+        ],
+      }),
+    );
+
+    expect(result.violations.every((v) => v.severity === "warning")).toBe(true);
+    expect(result.violations).toHaveLength(1);
+  });
+
+  it("ignores an element that is already reported as covered", async () => {
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        focusSequence: [
+          makeFocusedElement({
+            focusedStyleSnapshot: makeFocusStyleSnapshot(),
+            unfocusedStyleSnapshot: makeFocusStyleSnapshot(),
+            focusIndicatorPixelConfirmed: false,
+            isObscured: true,
+          }),
+        ],
+      }),
+    );
+
+    expect(result.passed).toBe(true);
+  });
+
+  it("still reports an error for an element with no change at either threshold", async () => {
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        focusSequence: [
+          makeFocusedElement({
+            focusedStyleSnapshot: makeFocusStyleSnapshot(),
+            unfocusedStyleSnapshot: makeFocusStyleSnapshot(),
+            focusIndicatorPixelConfirmed: false,
+            focusIndicatorLowContrast: false,
+          }),
+        ],
+      }),
+    );
+
+    expect(result.violations.some((v) => v.severity === "error")).toBe(true);
+  });
+
   it("should fail when nothing visibly changes between focused and unfocused states", async () => {
     const result = await rule.evaluate(
       makeCrawlResult({

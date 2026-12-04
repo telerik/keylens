@@ -47,12 +47,20 @@ The remaining change is classified:
 - **Weak** (only `outline` or `box-shadow` changed): these paint outside the element box and
   can be clipped by an ancestor or covered, so the crawler re-focuses the element and
   pixel-diffs a screenshot of its focused vs. blurred state (pixelmatch). No pixel change
-  means the element is flagged. If the screenshot pass did not run (cap reached or capture
-  failed) the style diff is trusted.
+  means the element is flagged. If the screenshot pass did not run (capture failed) the style
+  diff is trusted.
 - **None**: the same screenshot check runs. It catches indicators the style diff cannot see,
   most notably a focus ring drawn inside a `<canvas>` bitmap by page JS, or styling applied
   via a sibling/portaled element. Only if the pixel diff also finds no change is the element
   flagged.
+- **Low contrast**: when the normal pixel comparison finds nothing, a second comparison at a
+  stricter threshold runs. A ring that only shows up there (for example 2px at 8% opacity) is
+  reported as a _warning_ ("barely visible"), not an error.
+
+The screenshot confirmation covers every element without a style-proven indicator, so it takes
+longer on pages with many focusable elements. An element that cannot be checked is listed in a
+warning as unchecked, not reported as an error. Elements already reported by
+`focus-not-obscured` are skipped.
 
 This runs by default — no flags required — because the crawler already focuses every
 element for real during the tab crawl; reading computed styles twice is inexpensive, and

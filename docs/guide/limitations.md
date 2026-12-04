@@ -101,6 +101,18 @@ ring that animates in for 0.2s and then disappears because `fill-mode` is `none`
 therefore reported as present, although a keyboard user would see it vanish. Fixture:
 `tests/fixtures/rules/focus-ind-animation-no-fill-mode.html`.
 
+**Faint rings and the confirmation limit.** If the normal pixel comparison sees nothing,
+a second comparison at a stricter threshold checks for a ring that is drawn but barely
+visible (for example a 2px ring at 8% opacity). A hit is reported as a low-contrast
+_warning_, not an error; rings fainter than about 8% are still reported as missing. The
+screenshot confirmation covers every element without a style-proven indicator, so its cost
+grows with the number of focusable elements (bounded by `maxTabs`; `timeouts.crawl` can stop
+it). An element that cannot be checked (focus will not stay on it, or the capture fails) is
+listed in a warning as unchecked instead of being reported as an error.
+Elements already reported as covered by `focus-not-obscured` are not judged for an
+indicator. An indicator that blinks (visible only in part of an infinite animation) can
+be missed, because animations are fast-forwarded to their last frame.
+
 ## Page screenshots and HTML maps
 
 HTML maps need a page image and page dimensions; without an image, the report degrades
@@ -163,7 +175,8 @@ element paints nothing of its own (no text, background, border or outline), when
 capture fails, or when page scripts keep moving focus; the style-based result is used
 instead. Elements with nothing stacked above them at five sample points are not
 probed, so a cover that sits only between those points is caught by the style check
-alone. Animations are fast-forwarded before the `focus-not-obscured` probe but not before the post-click probe, so an animated cover there can give a false pass. Shadow DOM, video and canvas content are
+alone. Each probed element is re-focused at the scroll position Tab left the page at, so a
+fixed footer or header covers it the way it did for the user. Animations are fast-forwarded before the `focus-not-obscured` probe but not before the post-click probe, so an animated cover there can give a false pass. Shadow DOM, video and canvas content are
 untested. A target that is only partly covered passes, following WCAG 2.4.11 (AA), not
 the stricter 2.4.12 (AAA).
 

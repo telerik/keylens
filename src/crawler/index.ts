@@ -33,7 +33,10 @@ import {
   getFallbackArrowKeys,
 } from "../utils/aria-orientation.js";
 import { classifyFocusChange } from "../utils/focus-style-diff.js";
-import { hasVisiblePixelDiff } from "../utils/pixel-diff.js";
+import {
+  hasLowContrastPixelDiff,
+  hasVisiblePixelDiff,
+} from "../utils/pixel-diff.js";
 import {
   probeFocusedElementPresence,
   SETTLE_MOTION_SCRIPT,
@@ -401,6 +404,18 @@ export async function crawlPage(
       } finally {
         interactionScope.dispose();
       }
+      // The last case leaves the page in its post-click state (open menu,
+      // modal); the passes below must see the page as Tab saw it.
+      if (interactionResults.some((r) => r.status !== "skipped")) {
+        try {
+          await resetInteractionPage(page, config, url, signal);
+        } catch (error) {
+          throwIfAborted(signal, "interactions", url);
+          logger.warn(
+            `Could not reset the page after interactions: ${(error as Error).message}`,
+          );
+        }
+      }
       logger.debug(
         `Processed ${interactionResults.length} interaction cases, ${interactionResults.filter((result) => result.status === "failed").length} focus issue(s)`,
       );
@@ -424,6 +439,16 @@ export async function crawlPage(
     // which can itself mutate page state) since it re-focuses individual
     // elements one at a time — nothing downstream depends on tab-order
     // timing being pristine at this point.
+    logger.info("Confirming focus obscuration via pixel probe...");
+    try {
+      await confirmObscuration(page, focusSequence, config, signal, url);
+    } catch (error) {
+      throwIfAborted(signal, "crawl", url);
+      logger.warn(
+        `Obscuration pixel probe failed, keeping style-based results: ${(error as Error).message}`,
+      );
+    }
+
     logger.info(
       "Confirming possible missing focus indicators via pixel diff...",
     );
@@ -439,16 +464,6 @@ export async function crawlPage(
       throwIfAborted(signal, "crawl", url);
       logger.warn(
         `Focus indicator pixel confirmation pass failed, continuing without it: ${(error as Error).message}`,
-      );
-    }
-
-    logger.info("Confirming focus obscuration via pixel probe...");
-    try {
-      await confirmObscuration(page, focusSequence, config, signal, url);
-    } catch (error) {
-      throwIfAborted(signal, "crawl", url);
-      logger.warn(
-        `Obscuration pixel probe failed, keeping style-based results: ${(error as Error).message}`,
       );
     }
 
@@ -974,10 +989,11 @@ async function crawlTabOrder(
     // pixel probe only runs where it can change the answer.
     let isObscured = false;
     let obscurationCandidate: boolean;
+    let scrollPosition: { x: number; y: number } | undefined;
     try {
       const check = (await page.evaluate(`(() => {
         const el = document.activeElement;
-        const none = { obscured: false, candidate: false };
+        const none = { obscured: false, candidate: false, sx: window.scrollX, sy: window.scrollY };
         if (!el || el === document.body) return none;
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return none;
@@ -1054,8 +1070,14 @@ async function crawlTabOrder(
             if (e.contains(el) ? hasPseudo(e) : true) { candidate = true; break; }
           }
         }
-        return { obscured, candidate };
-      })()`)) as { obscured: boolean; candidate: boolean };
+        return { obscured, candidate, sx: window.scrollX, sy: window.scrollY };
+      })()`)) as {
+        obscured: boolean;
+        candidate: boolean;
+        sx: number;
+        sy: number;
+      };
+      scrollPosition = { x: check.sx, y: check.sy };
       isObscured = check.obscured;
       obscurationCandidate = check.candidate;
     } catch {
@@ -1103,6 +1125,7 @@ async function crawlTabOrder(
       hasFocusIndicator: null, // Will be determined by focus indicator rule
       isObscured,
       obscurationCandidate,
+      scrollPosition,
       focusedStyleSnapshot,
       outerHTML: elementInfo.outerHTML,
       ariaAttributes:
@@ -1183,14 +1206,8 @@ function extractCapturedAssets(
   };
 }
 
-/** Max elements to re-verify via screenshot in the missing-focus-indicator confirmation pass. */
-const PIXEL_CONFIRMATION_MAX_ELEMENTS = 30;
-
 /** Lets delayed page handlers (e.g. a refocus 100ms after an arrow key) finish before the pixel passes. */
 const PENDING_HANDLER_SETTLE_MS = 250;
-
-/** Cap on pixel-probed focus-not-obscured candidates (suspected violations first). */
-const OBSCURATION_PROBE_MAX_ELEMENTS = 60;
 
 /** Padding (px) around the live bounding box when clipping confirmation screenshots. */
 const PIXEL_CONFIRMATION_PADDING = 20;
@@ -1206,16 +1223,38 @@ async function captureLiveElementScreenshot(
   selector: string,
 ): Promise<Buffer | undefined> {
   try {
-    const locator = page.locator(selector).first();
-    await locator.scrollIntoViewIfNeeded({ timeout: 2000 });
-    const box = await locator.boundingBox();
-    if (!box || box.width <= 0 || box.height <= 0) return undefined;
-    const clip = {
-      x: Math.max(0, box.x - PIXEL_CONFIRMATION_PADDING),
-      y: Math.max(0, box.y - PIXEL_CONFIRMATION_PADDING),
-      width: box.width + PIXEL_CONFIRMATION_PADDING * 2,
-      height: box.height + PIXEL_CONFIRMATION_PADDING * 2,
-    };
+    // Measured and scrolled inside the page in one round trip: Playwright's
+    // own scrollIntoViewIfNeeded waits for a rendered frame (~35ms per call),
+    // which dominated the cost of this pass.
+    const clip = await page.evaluate(
+      ([sel, pad]: [string, number]) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        let r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return null;
+        // An element straddling the viewport edge counts as "in view" but its
+        // surroundings (a ring, a sibling line) fall outside the screenshot,
+        // so bring it to the centre when the padded region does not fit.
+        if (
+          r.top - pad < 0 ||
+          r.bottom + pad > window.innerHeight ||
+          r.left - pad < 0 ||
+          r.right + pad > window.innerWidth
+        ) {
+          el.scrollIntoView({ block: "center", inline: "center" });
+          r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return null;
+        }
+        return {
+          x: Math.max(0, r.x - pad),
+          y: Math.max(0, r.y - pad),
+          width: r.width + pad * 2,
+          height: r.height + pad * 2,
+        };
+      },
+      [selector, PIXEL_CONFIRMATION_PADDING] as [string, number],
+    );
+    if (!clip) return undefined;
     return await page.screenshot({ clip, type: "png" });
   } catch {
     return undefined;
@@ -1241,9 +1280,27 @@ async function focusAndHold(
   page: Page,
   selector: string,
   settleMs: number,
+  scroll?: { x: number; y: number },
 ): Promise<boolean> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    await page.locator(selector).first().focus({ timeout: 2000 });
+    if (scroll) {
+      // Put the page back where Tab left it and focus without scrolling, so
+      // the element sits where it did when it was really reached (a plain
+      // focus() would scroll it to a different spot, e.g. out from under a
+      // fixed footer).
+      await page.evaluate(
+        ([sel, x, y]: [string, number, number]) => {
+          window.scrollTo(x, y);
+          const target = document.querySelector(sel);
+          if (target instanceof HTMLElement) {
+            target.focus({ preventScroll: true });
+          }
+        },
+        [selector, scroll.x, scroll.y] as [string, number, number],
+      );
+    } else {
+      await page.locator(selector).first().focus({ timeout: 2000 });
+    }
     // Cheap first check; wait longer only when something stole focus.
     await page.waitForTimeout(attempt === 0 ? settleMs : 150 * attempt);
     if (await holdsFocus(page, selector)) return true;
@@ -1260,9 +1317,10 @@ async function focusAndHold(
  * element — so a screenshot pixel-diff is the only way to see them.
  *
  * Re-focuses each candidate individually (by selector) and pixel-diffs a
- * padded screenshot of its focused vs. blurred state via pixelmatch. Capped
- * to PIXEL_CONFIRMATION_MAX_ELEMENTS since it's a targeted confirmation pass
- * over already-suspected violations, not a blanket per-element cost.
+ * padded screenshot of its focused vs. blurred state via pixelmatch. Every
+ * candidate is checked (the count is bounded by `maxTabs`, and `timeouts.crawl`
+ * can stop the phase); one that cannot be checked (focus will not hold, the
+ * capture fails) is marked unverified, never reported as an error on no evidence.
  */
 async function confirmMissingFocusIndicators(
   page: Page,
@@ -1275,6 +1333,9 @@ async function confirmMissingFocusIndicators(
     (el) =>
       el.focusedStyleSnapshot &&
       el.unfocusedStyleSnapshot &&
+      // An element reported as covered is already an error elsewhere; its
+      // pixels say nothing about the indicator.
+      el.isObscured !== true &&
       classifyFocusChange(
         el.focusedStyleSnapshot,
         el.unfocusedStyleSnapshot,
@@ -1282,15 +1343,15 @@ async function confirmMissingFocusIndicators(
   );
   if (candidates.length === 0) return;
 
-  const capped = candidates.slice(0, PIXEL_CONFIRMATION_MAX_ELEMENTS);
+  for (const el of candidates) el.focusIndicatorUnverified = true;
   logger.debug(
-    `Confirming ${capped.length} of ${candidates.length} possible missing focus indicator(s) via screenshot diff`,
+    `Confirming ${candidates.length} possible missing focus indicator(s) via screenshot diff`,
   );
 
   await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
   await page.waitForTimeout(PENDING_HANDLER_SETTLE_MS);
 
-  for (const el of capped) {
+  for (const el of candidates) {
     throwIfAborted(signal, "crawl", url);
     try {
       if (!(await focusAndHold(page, el.selector, config.tabDelay))) continue;
@@ -1312,10 +1373,19 @@ async function confirmMissingFocusIndicators(
       );
       if (!unfocusedShot) continue;
 
+      el.focusIndicatorUnverified = false;
       el.focusIndicatorPixelConfirmed = hasVisiblePixelDiff(
         focusedShot,
         unfocusedShot,
       );
+      // Nothing at the normal threshold: look once more at a strict one, so a
+      // drawn-but-faint ring is reported as low contrast, not as missing.
+      if (!el.focusIndicatorPixelConfirmed) {
+        el.focusIndicatorLowContrast = hasLowContrastPixelDiff(
+          focusedShot,
+          unfocusedShot,
+        );
+      }
     } catch {
       throwIfAborted(signal, "crawl", url);
       logger.debug(
@@ -1348,16 +1418,23 @@ async function confirmObscuration(
     .sort(
       (a, b) => Number(b.isObscured === true) - Number(a.isObscured === true),
     );
-  const capped = ordered.slice(0, OBSCURATION_PROBE_MAX_ELEMENTS);
-  if (capped.length === 0) return;
+  if (ordered.length === 0) return;
 
   await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
   await page.waitForTimeout(PENDING_HANDLER_SETTLE_MS);
 
-  for (const el of capped) {
+  for (const el of ordered) {
     throwIfAborted(signal, "crawl", url);
     try {
-      if (!(await focusAndHold(page, el.selector, config.tabDelay))) continue;
+      if (
+        !(await focusAndHold(
+          page,
+          el.selector,
+          config.tabDelay,
+          el.scrollPosition,
+        ))
+      )
+        continue;
       const presence = await probeFocusedElementPresence(page);
       if (presence === "visible") el.isObscured = false;
       else if (presence === "hidden") el.isObscured = true;
