@@ -36,7 +36,8 @@ Default safeguards:
 - 2-second timeout for each focus or activation operation;
 - page reload before each case;
 - top-level navigation blocked;
-- likely destructive labels skipped;
+- likely destructive labels skipped (a short English word list);
+- state-changing requests (POST, PUT, PATCH, DELETE, beacons) dropped while a case runs;
 - optional include/exclude selector policies.
 
 These safeguards are heuristic and cannot prevent every side effect. Use disposable
