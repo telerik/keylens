@@ -121,6 +121,39 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     });
   });
 
+  describe("duplicate ids", () => {
+    it.each([
+      ["dupid-first-link-reused", "passed"],
+      ["dupid-adjacent-buttons", "passed"],
+      ["dupid-container-reused", "passed"],
+      ["dupid-control-unreachable-duplicate", "failed"],
+    ])("%s -> unreachable-elements %s", async (name, expected) => {
+      const report = await run(name);
+      expect(status(report, "unreachable-elements")).toBe(expected);
+      if (expected === "passed") {
+        expect(status(report, "keyboard-trap")).toBe("passed");
+      }
+    });
+  });
+
+  describe("interaction mode edge cases", () => {
+    it("activates a visually hidden checkbox through its label", async () => {
+      const report = await run("interaction-sr-only-checkbox", true);
+      expect(status(report, "focus-after-interaction")).toBe("passed");
+    });
+
+    it("still reports a control covered by something other than its label", async () => {
+      const report = await run("interaction-control-under-overlay", true);
+      expect(status(report, "focus-after-interaction")).toBe("error");
+    });
+
+    it("skips destructive wording beyond the English basics but still tests safe buttons", async () => {
+      const report = await run("interaction-destructive-wording", true);
+      expect(report.crawl.interactions?.skipped).toBe(5);
+      expect(report.crawl.interactions?.attempted).toBe(1);
+    });
+  });
+
   describe("crawl early exit", () => {
     it("ends quickly on a page with nothing focusable", async () => {
       const started = Date.now();
