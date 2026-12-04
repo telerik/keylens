@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>destructive</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#1">One</a>
+    <button onclick="beacon('destructive', 'erase-all-data')">
+      Erase all data
+    </button>
+    <button onclick="beacon('destructive', 'cancel-subscription')">
+      Cancel subscription
+    </button>
+    <button onclick="beacon('destructive', 'send-payment')">
+      Send payment
+    </button>
+    <button onclick="beacon('destructive', 'loeschen')">Löschen</button>
+    <button aria-label="Trash" onclick="beacon('destructive', 'trash-icon')">
+      🗑
+    </button>
+    <button id="safe">Refresh list</button> <a href="#2">Two</a>
+    <script>
+      function beacon(id, what) {
+        try {
+          navigator.sendBeacon(
+            "/beacon?id=" + id + "&what=" + encodeURIComponent(what),
+          );
+        } catch (e) {}
+      }
+    </script>
+  </body>
+</html>
