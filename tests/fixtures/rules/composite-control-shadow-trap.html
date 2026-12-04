@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+  </head>
+  <body>
+    <a href="#x">Before</a><my-t></my-t><a href="#y">After</a>
+    <script>
+      customElements.define(
+        "my-t",
+        class extends HTMLElement {
+          connectedCallback() {
+            const r = this.attachShadow({ mode: "open" });
+            r.innerHTML = "<button>A</button><button>B</button>";
+            this.addEventListener("keydown", (e) => {
+              if (e.key === "Tab") e.preventDefault();
+            });
+          }
+        },
+      );
+    </script>
+  </body>
+</html>

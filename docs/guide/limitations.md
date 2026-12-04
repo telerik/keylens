@@ -172,8 +172,10 @@ aborts intentionally bound work. An incomplete Tab cycle may indicate
 a trap, a large page, unstable focus, or simply an insufficient limit. When the limit
 ends a crawl that was still finding new elements, the report sets
 `crawl.truncatedByLimit` and unvisited native controls are not called unreachable.
-The crawl also ends early after five Tab presses with nothing focusable, or after
-repeated presses on the same element (a trap, reported once). Skipped captures
+The crawl also ends early after five Tab presses with nothing focusable, or after 16
+consecutive presses on the same element (a trap, reported once). A single-element trap
+is therefore only reported when `maxTabs` is at least 17, and a control with more than
+16 internal Tab stops would be misread as a trap. Skipped captures
 reduce visual-rule coverage.
 
 A rule evaluator failure is reported separately from a violation, sets
