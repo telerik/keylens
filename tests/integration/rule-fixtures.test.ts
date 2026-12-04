@@ -121,6 +121,64 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     });
   });
 
+  describe("pixel passes see the page as Tab did", () => {
+    it("lists every link hidden under a fixed footer and does not double report them", async () => {
+      const report = await run("scroll-fixed-footer-links", false, 60);
+      const obscured = report.rules.find(
+        (r) => r.ruleId === "focus-not-obscured",
+      )!;
+      expect(obscured.status).toBe("failed");
+      expect(
+        obscured.violations.flatMap((v) => v.elements).length,
+      ).toBeGreaterThanOrEqual(10);
+      expect(status(report, "missing-focus-indicator")).toBe("passed");
+    });
+
+    it("does not blame focus indicators on a menu left open by the last interaction", async () => {
+      const report = await run("interaction-menu-left-open", true);
+      expect(status(report, "missing-focus-indicator")).toBe("passed");
+    });
+
+    it("confirms identical controls the same way, including one at the viewport edge", async () => {
+      const report = await run("indicator-sibling-line-many", false, 60);
+      expect(status(report, "missing-focus-indicator")).toBe("passed");
+    });
+
+    it("confirms a drawn canvas ring after many links", async () => {
+      const report = await run("indicator-canvas-after-cap", false, 60);
+      expect(status(report, "missing-focus-indicator")).toBe("passed");
+    });
+  });
+
+  describe("faint focus rings", () => {
+    const severities = (report: AuditReport) =>
+      report.rules
+        .find((r) => r.ruleId === "missing-focus-indicator")!
+        .violations.map((v) => v.severity);
+
+    it("warns (not errors) for a 2px ring at 8% opacity", async () => {
+      const report = await run("indicator-faint-ring");
+      expect(severities(report)).toEqual(["warning"]);
+    });
+
+    it("still errors when nothing is drawn", async () => {
+      const report = await run("indicator-none-button");
+      expect(severities(report)).toContain("error");
+    });
+
+    it("passes a clear ring", async () => {
+      const report = await run("indicator-clear-ring");
+      expect(status(report, "missing-focus-indicator")).toBe("passed");
+    });
+  });
+
+  describe("sortable headers", () => {
+    it("reports click-to-sort headers that cannot take focus", async () => {
+      const report = await run("unreachable-sortable-headers");
+      expect(status(report, "unreachable-elements")).toBe("failed");
+    });
+  });
+
   describe("duplicate ids", () => {
     it.each([
       ["dupid-first-link-reused", "passed"],

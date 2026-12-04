@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>UE27</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+      th {
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#1">One</a>
+    <table>
+      <thead>
+        <tr>
+          <th id="h1" role="columnheader" aria-sort="none">ID</th>
+          <th id="h2" role="columnheader" aria-sort="none">Name</th>
+        </tr>
+      </thead>
+      <tbody id="tb">
+        <tr>
+          <td>2</td>
+          <td>Beta</td>
+        </tr>
+        <tr>
+          <td>1</td>
+          <td>Alpha</td>
+        </tr>
+      </tbody>
+    </table>
+    <a href="#2">Two</a>
+    <script>
+      document.querySelectorAll("th").forEach(function (th, i) {
+        th.addEventListener("click", function () {
+          var tb = document.getElementById("tb");
+          var rows = [].slice.call(tb.rows).sort(function (a, b) {
+            return a.cells[i].textContent.localeCompare(b.cells[i].textContent);
+          });
+          rows.forEach(function (r) {
+            tb.appendChild(r);
+          });
+          th.setAttribute("aria-sort", "ascending");
+        });
+      });
+    </script>
+  </body>
+</html>

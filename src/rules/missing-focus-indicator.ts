@@ -38,8 +38,16 @@ export class MissingFocusIndicatorRule implements Rule {
     const { focusSequence } = crawlResult;
 
     const noIndicatorElements: FocusedElement[] = [];
+    const lowContrastElements: FocusedElement[] = [];
+    const unverifiedElements: FocusedElement[] = [];
     for (const el of focusSequence) {
       if (!el.focusedStyleSnapshot || !el.unfocusedStyleSnapshot) {
+        el.hasFocusIndicator = null;
+        continue;
+      }
+      // Already reported as covered by focus-not-obscured; whether it has an
+      // indicator cannot be judged while something hides it.
+      if (el.isObscured === true) {
         el.hasFocusIndicator = null;
         continue;
       }
@@ -54,17 +62,59 @@ export class MissingFocusIndicatorRule implements Rule {
         (strength === "weak" && el.focusIndicatorPixelConfirmed !== false) ||
         el.focusIndicatorPixelConfirmed === true;
       el.hasFocusIndicator = hasIndicator;
-      if (!hasIndicator) {
+      if (hasIndicator) continue;
+      if (el.focusIndicatorLowContrast === true) {
+        lowContrastElements.push(el);
+      } else if (el.focusIndicatorUnverified === true) {
+        // No style change, and the screenshot limit left it unchecked: not
+        // enough evidence for an error.
+        unverifiedElements.push(el);
+      } else {
         noIndicatorElements.push(el);
       }
+    }
+
+    const toViolationElements = (els: FocusedElement[]) =>
+      els.map((el) => ({
+        selector: el.selector,
+        outerHTML: el.outerHTML,
+        tabPosition: el.tabIndex,
+        accessibleName: el.accessibleName || undefined,
+      }));
+    const violations: RuleResult["violations"] = [];
+
+    if (lowContrastElements.length > 0) {
+      violations.push({
+        ruleId: this.id,
+        ruleName: this.name,
+        severity: "warning",
+        message: `${lowContrastElements.length} element(s) draw a focus indicator that is barely visible (it only shows up at a much stricter pixel comparison). Increase its contrast.`,
+        elements: toViolationElements(lowContrastElements),
+        wcag: this.wcag,
+        impact:
+          "Keyboard users with low vision may not see which element has focus.",
+      });
+    }
+
+    if (unverifiedElements.length > 0) {
+      violations.push({
+        ruleId: this.id,
+        ruleName: this.name,
+        severity: "warning",
+        message: `${unverifiedElements.length} element(s) show no style change when focused, but were beyond the screenshot confirmation limit and could not be checked.`,
+        elements: toViolationElements(unverifiedElements),
+        wcag: this.wcag,
+        impact:
+          "These elements may lack a visible focus indicator; audit them separately.",
+      });
     }
 
     if (noIndicatorElements.length === 0) {
       return {
         ruleId: this.id,
-        passed: true,
-        status: "passed",
-        violations: [],
+        passed: violations.length === 0,
+        status: violations.length === 0 ? "passed" : "failed",
+        violations,
         duration: 0,
       };
     }
@@ -74,6 +124,7 @@ export class MissingFocusIndicatorRule implements Rule {
       passed: false,
       status: "failed",
       violations: [
+        ...violations,
         {
           ruleId: this.id,
           ruleName: this.name,

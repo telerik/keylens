@@ -59,3 +59,23 @@ export function countDifferingPixels(
     },
   );
 }
+
+/**
+ * Strict threshold used only as a second look when the normal comparison saw
+ * nothing: finds rings drawn at very low contrast (e.g. 2px at 8% opacity).
+ * Measured to stay at zero on plain, text-only, gradient, fractional-size and
+ * dark-theme elements, so a hit means a real drawn change, not noise.
+ */
+const LOW_CONTRAST_THRESHOLD = 0.05;
+
+export function hasLowContrastPixelDiff(
+  focused: Buffer,
+  unfocused: Buffer,
+): boolean {
+  const differing = countDifferingPixels(
+    focused,
+    unfocused,
+    LOW_CONTRAST_THRESHOLD,
+  );
+  return differing !== undefined && differing >= MIN_DIFFERING_PIXELS;
+}
