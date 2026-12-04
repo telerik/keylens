@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>FA14</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .sr + label {
+        display: inline-block;
+        padding: 6px 10px;
+        border: 2px solid #555;
+      }
+      .sr:focus-visible + label {
+        outline: 3px solid #005fcc;
+      }
+      .sr:checked + label {
+        background: #cde;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#1">One</a> <input class="sr" type="checkbox" id="c1" /><label
+      for="c1"
+      >Email me</label
+    >
+    <a href="#2">Two</a>
+  </body>
+</html>

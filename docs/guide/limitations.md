@@ -122,11 +122,13 @@ see what was detected.
 
 Interactions are opt-in because activation can mutate data or application state.
 Default safeguards reload before each case, block top-level navigation, exclude labels
-matching a limited destructive-word pattern, cap cases, and apply per-operation and
+matching a short English destructive-word pattern, drop every state-changing request (anything other than GET, HEAD and OPTIONS, including beacons) while a case runs, cap cases, and apply per-operation and
 phase timeouts.
 
-Safeguards are heuristic. They cannot recognize every destructive, financial,
-privacy-sensitive, or irreversible action; they do not roll back server-side effects.
+Safeguards are heuristic. The word list is English-only and cannot recognize every
+destructive, financial, privacy-sensitive, or irreversible action. Dropping writes is
+language-neutral and protects servers, but a control can still change what the page
+shows or stores locally (cookies, local storage); nothing is rolled back.
 Navigation-blocked cases are skipped, and reload isolation can differ from a real user
 session. Restrict `include` to known-safe controls and use disposable test data.
 
