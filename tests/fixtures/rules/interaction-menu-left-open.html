@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>FA16</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+      #m {
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        display: none;
+        padding: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#1">One</a>
+    <button
+      id="open"
+      onclick="
+        document.getElementById('m').style.display = 'block';
+        document.getElementById('first').focus();
+      "
+    >
+      Open menu
+    </button>
+    <a href="#2">Two</a>
+    <div id="m" role="dialog" aria-modal="true" aria-label="Menu">
+      <h2>Menu</h2>
+      <button id="first">Profile</button>
+      <button
+        onclick="
+          document.getElementById('m').style.display = 'none';
+          document.getElementById('open').focus();
+        "
+      >
+        Close
+      </button>
+    </div>
+  </body>
+</html>

@@ -474,6 +474,21 @@ export interface FocusedElement {
    */
   focusIndicatorPixelConfirmed?: boolean;
 
+  /**
+   * A focus ring is drawn but only shows up at a much stricter pixel
+   * threshold (e.g. a 2px ring at 8% opacity): present, but barely visible.
+   */
+  focusIndicatorLowContrast?: boolean;
+
+  /**
+   * The screenshot confirmation limit left this element unchecked, so
+   * "no style change" could not be confirmed or refuted by pixels.
+   */
+  focusIndicatorUnverified?: boolean;
+
+  /** Page scroll offsets at the moment Tab landed on this element. */
+  scrollPosition?: { x: number; y: number };
+
   /** Raw outer HTML (truncated) */
   outerHTML: string;
 
