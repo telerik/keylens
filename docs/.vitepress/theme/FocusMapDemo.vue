@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { withBase } from "vitepress";
-import { onBeforeUnmount, ref } from "vue";
+import { onBeforeUnmount, ref, watch } from "vue";
 
 interface Stop {
   n: number;
@@ -224,7 +224,10 @@ const segments = stops.slice(1).map((to, i) => {
   };
 });
 
+const emit = defineEmits<{ progress: [visible: number, stops: Stop[]] }>();
+
 const visible = ref(stops.length);
+watch(visible, (n) => emit("progress", n, stops), { immediate: true });
 const selected = ref<number | null>(null);
 let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -244,7 +247,7 @@ function play() {
   timer = setInterval(() => {
     visible.value += 1;
     if (visible.value >= stops.length) stopTimer();
-  }, 180);
+  }, 260);
 }
 
 function select(n: number) {
@@ -252,25 +255,11 @@ function select(n: number) {
 }
 
 onBeforeUnmount(stopTimer);
+defineExpose({ play });
 </script>
 
 <template>
   <div class="klx-fm">
-    <div class="klx-fm-bar">
-      <span class="klx-fm-pill">focus order · {{ stops.length }} stops</span>
-      <button
-        type="button"
-        class="klx-fm-play"
-        aria-label="Play Tab order animation"
-        title="Play Tab order animation"
-        @click="play"
-      >
-        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-          <path d="M4 2.5v11l9-5.5z" fill="currentColor" />
-        </svg>
-      </button>
-    </div>
-
     <div class="klx-fm-surface">
       <img
         class="klx-fm-page"
@@ -337,42 +326,6 @@ onBeforeUnmount(stopTimer);
   height: 100%;
 }
 
-.klx-fm-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 16px;
-  background: var(--klx-bar-bg);
-  border-bottom: 1px solid var(--klx-bar-border);
-}
-
-.klx-fm-pill {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--klx-pill-bg);
-  font-size: 11px;
-  color: var(--klx-dim);
-}
-
-.klx-fm-play {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--klx-bar-border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--klx-eyebrow);
-  cursor: pointer;
-}
-
-.klx-fm-play:hover {
-  background: var(--klx-pill-bg);
-}
-
-.klx-fm-play:focus-visible,
 .klx-fm-marker:focus-visible {
   outline: 2px solid var(--klx-eyebrow);
   outline-offset: 2px;
