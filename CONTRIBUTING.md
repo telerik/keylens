@@ -36,7 +36,7 @@ The Keylens team will review it, give early feedback, and decide how and when it
 Releases are automated with [semantic-release](https://semantic-release.gitbook.io/), so commit messages must follow [Conventional Commits](https://www.conventionalcommits.org/). `fix` releases a patch, `feat` a minor version, and a `BREAKING CHANGE` footer a major version.
 
 - **Dev releases:** every push to `develop` publishes a prerelease (for example `1.1.0-dev.1`) under the npm `dev` tag.
-- **Stable releases:** a maintainer runs the **Release stable** workflow from `develop`. With **dry run** ticked (the default), it lists the pending commits and previews the next version. Unticked, it fast-forwards `master` to `develop`, and the push to `master` publishes the release under the npm `latest` tag.
+- **Stable releases:** a maintainer runs the **Release stable** workflow from `develop`. It always lists the pending commits and previews the next version, with no secrets. With **dry run** ticked (the default) it stops there. Unticked, it then fast-forwards `master` to the previewed `develop` commit, and the push to `master` publishes the release under the npm `latest` tag.
 
 `master` must never contain commits that are not on `develop`, and must never be force-pushed, or semantic-release loses track of the release tags. npm publishing uses [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is stored in the repository.
 
