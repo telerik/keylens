@@ -40,6 +40,7 @@ export class MissingFocusIndicatorRule implements Rule {
     const noIndicatorElements: FocusedElement[] = [];
     const lowContrastElements: FocusedElement[] = [];
     const unverifiedElements: FocusedElement[] = [];
+    const reported = new Set<string>();
     for (const el of focusSequence) {
       if (!el.focusedStyleSnapshot || !el.unfocusedStyleSnapshot) {
         el.hasFocusIndicator = null;
@@ -63,11 +64,12 @@ export class MissingFocusIndicatorRule implements Rule {
         el.focusIndicatorPixelConfirmed === true;
       el.hasFocusIndicator = hasIndicator;
       if (hasIndicator) continue;
+      if (reported.has(el.selector)) continue;
+      reported.add(el.selector);
       if (el.focusIndicatorLowContrast === true) {
         lowContrastElements.push(el);
       } else if (el.focusIndicatorUnverified === true) {
-        // No style change, and the screenshot limit left it unchecked: not
-        // enough evidence for an error.
+        // The screenshot could not confirm the indicator either way.
         unverifiedElements.push(el);
       } else {
         noIndicatorElements.push(el);
@@ -101,7 +103,7 @@ export class MissingFocusIndicatorRule implements Rule {
         ruleId: this.id,
         ruleName: this.name,
         severity: "warning",
-        message: `${unverifiedElements.length} element(s) show no style change when focused, but were beyond the screenshot confirmation limit and could not be checked.`,
+        message: `${unverifiedElements.length} element(s) show no style change when focused, and a screenshot could not confirm it either way (focus would not stay on the element, or the capture failed).`,
         elements: toViolationElements(unverifiedElements),
         wcag: this.wcag,
         impact:

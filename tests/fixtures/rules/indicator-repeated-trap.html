@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Repeated focus</title>
+    <style>
+      button:focus {
+        outline: none;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#before">Before</a>
+    <button id="trapped">Trapped</button>
+    <script>
+      document
+        .querySelector("#trapped")
+        .addEventListener("keydown", (event) => {
+          if (event.key === "Tab") event.preventDefault();
+        });
+    </script>
+  </body>
+</html>
