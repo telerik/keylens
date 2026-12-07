@@ -206,7 +206,9 @@ describe("SkipLinkRule", () => {
       expect(result.passed).toBe(false);
       expect(result.violations).toHaveLength(1);
       expect(result.violations[0].severity).toBe("error");
-      expect(result.violations[0].message).toContain("does not move focus");
+      expect(result.violations[0].message).toContain(
+        "does not take keyboard focus",
+      );
     });
 
     it("should fail with warning when no skip link found", async () => {

@@ -563,6 +563,12 @@ export interface SkipLinkResult {
 
   /** Where focus moved after activating the skip link */
   focusTarget?: string;
+
+  /**
+   * How many focusable elements come before the main content (or the first
+   * h1 when there is no main). Few means there is little to skip.
+   */
+  stopsBeforeContent?: number;
 }
 
 export interface CrawlResult {

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SL14</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a id="go" href="#/main">Go to main dashboard</a> <a href="#/">Home</a>
+    </nav>
+    <div id="view"></div>
+    <script>
+      function render() {
+        var v = document.getElementById("view");
+        if (location.hash === "#/main") {
+          v.innerHTML =
+            '<h1>Dashboard</h1><button id="dash-1">Export</button> <button id="dash-2">Share</button>';
+        } else {
+          v.innerHTML =
+            '<h1>Home</h1><a id="home-1" href="#/a">Article A</a> <a id="home-2" href="#/b">Article B</a> <a id="home-3" href="#/c">Article C</a>';
+        }
+      }
+      window.addEventListener("hashchange", render);
+      render();
+    </script>
+  </body>
+</html>
