@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 16px;
+        background: #fff;
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#x">Before</a><rich-toolbar></rich-toolbar><a href="#y">After</a>
+    <script>
+      customElements.define(
+        "rich-toolbar",
+        class extends HTMLElement {
+          connectedCallback() {
+            var r = this.attachShadow({ mode: "open" });
+            // 20 inner Tab stops: more than any fixed repeat threshold allows.
+            r.innerHTML = [
+              "Cut",
+              "Copy",
+              "Paste",
+              "Undo",
+              "Redo",
+              "Find",
+              "Bold",
+              "Italic",
+              "Underline",
+              "Strike",
+              "Left",
+              "Centre",
+              "Right",
+              "Justify",
+              "Bullets",
+              "Numbers",
+              "Indent",
+              "Outdent",
+              "Link",
+              "Image",
+            ]
+              .map((n) => "<button>" + n + "</button>")
+              .join(" ");
+          }
+        },
+      );
+    </script>
+  </body>
+</html>
