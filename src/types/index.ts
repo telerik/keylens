@@ -100,6 +100,7 @@ export interface CaptureSummary {
 export type InteractionAction = "click" | "enter" | "space";
 export type InteractionIsolation = "reload" | "none";
 export type InteractionNavigationPolicy = "block" | "allow";
+export type InteractionWritePolicy = "block" | "allow";
 
 export interface InteractionConfig {
   /** Enable post-activation focus testing */
@@ -118,6 +119,8 @@ export interface InteractionConfig {
   isolation: InteractionIsolation;
   /** Whether top-level navigation may proceed */
   navigation: InteractionNavigationPolicy;
+  /** Whether state-changing requests (anything but GET, HEAD, OPTIONS) sent by an activation reach the server */
+  writes: InteractionWritePolicy;
   /** Skip controls whose accessible name indicates a destructive action */
   excludeDestructive: boolean;
 }
@@ -665,6 +668,7 @@ export interface InteractionResult {
     | "destructive"
     | "limit-reached"
     | "navigation-blocked"
+    | "write-blocked"
     | "element-missing"
     | "action-failed";
 

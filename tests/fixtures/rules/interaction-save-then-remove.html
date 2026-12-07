@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>t</title>
+  </head>
+  <body>
+    <a href="#1">One</a>
+    <button id="save">Save changes</button>
+    <a href="#2">Two</a>
+    <p id="status" role="status"></p>
+    <script>
+      // On a successful save the button is removed and nothing takes focus:
+      // a focus defect that only exists on the success path. When the request
+      // fails the page reports it and keeps the button.
+      document.getElementById("save").onclick = function () {
+        var button = this;
+        fetch("/write", { method: "POST" })
+          .then(function () {
+            button.remove();
+            document.getElementById("status").textContent = "Saved";
+          })
+          .catch(function () {
+            document.getElementById("status").textContent = "Could not save";
+          });
+      };
+    </script>
+  </body>
+</html>

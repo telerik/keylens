@@ -39,6 +39,7 @@ export const DEFAULT_CONFIG: KeylensConfig = {
     actions: ["click"],
     isolation: "reload",
     navigation: "block",
+    writes: "block",
     excludeDestructive: true,
   },
   capture: {
@@ -137,6 +138,7 @@ export const KEYLENS_CONFIG_INPUT_SCHEMA = z
         actions: z.array(z.enum(["click", "enter", "space"])).optional(),
         isolation: z.enum(["reload", "none"]).optional(),
         navigation: z.enum(["block", "allow"]).optional(),
+        writes: z.enum(["block", "allow"]).optional(),
         excludeDestructive: z.boolean().optional(),
       })
       .strict()

@@ -37,7 +37,8 @@ Default safeguards:
 - page reload before each case;
 - top-level navigation blocked;
 - likely destructive labels skipped (a short English word list);
-- state-changing requests (POST, PUT, PATCH, DELETE, beacons) dropped while a case runs;
+- state-changing requests (POST, PUT, PATCH, DELETE, beacons) dropped while a case runs
+  (`interactions.writes`, default `"block"`);
 - optional include/exclude selector policies.
 
 These safeguards are heuristic and cannot prevent every side effect. Use disposable
@@ -49,11 +50,13 @@ Each `interactionResults[]` item has:
 
 - `passed` with `focus-preserved` or `focus-moved`;
 - `failed` with `focus-lost` or `unexpected-focus`;
-- `skipped` with `excluded`, `destructive`, `limit-reached`, or
-  `navigation-blocked`;
+- `skipped` with `excluded`, `destructive`, `limit-reached`,
+  `navigation-blocked`, or `write-blocked`;
 - `error` with `element-missing` or `action-failed`.
 
-Failed cases become error-severity violations. If there are only error cases, the rule
+Failed cases become error-severity violations. Controls skipped as `write-blocked` are
+listed in one warning: they were activated, but their request was dropped, so focus after
+it completes was not tested. If there are only error cases, the rule
 has `status: "error"`, the score is incomplete, and the CLI exits `2`. Inspect JSON for
 the action, resulting focus, stable reason, message, and duration of every case.
 
@@ -70,6 +73,7 @@ the action, resulting focus, stable reason, message, and duration of every case.
     "actions": ["click", "enter", "space"],
     "isolation": "reload",
     "navigation": "block",
+    "writes": "block",
     "excludeDestructive": true
   },
   "timeouts": { "interactions": 30000 },
