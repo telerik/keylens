@@ -1416,11 +1416,12 @@ async function focusAndHold(
  * `<canvas>` bitmap by page JS, or styling applied via a sibling/portaled
  * element — so a screenshot pixel-diff is the only way to see them.
  *
- * Re-focuses each candidate individually (by selector) and pixel-diffs a
+ * Re-focuses each unique candidate (by selector) and pixel-diffs a
  * padded screenshot of its focused vs. blurred state via pixelmatch. Every
- * candidate is checked (the count is bounded by `maxTabs`, and `timeouts.crawl`
- * can stop the phase); one that cannot be checked (focus will not hold, the
- * capture fails) is marked unverified, never reported as an error on no evidence.
+ * unique candidate is checked (the count is bounded by `maxTabs`, and
+ * `timeouts.crawl` can stop the phase); one that cannot be checked (focus will
+ * not hold, the capture fails) is marked unverified, never reported as an error
+ * on no evidence.
  */
 async function confirmMissingFocusIndicators(
   page: Page,
@@ -1443,7 +1444,13 @@ async function confirmMissingFocusIndicators(
   );
   if (candidates.length === 0) return;
 
-  for (const el of candidates) el.focusIndicatorUnverified = true;
+  const checkedBySelector = new Map<string, FocusedElement>();
+  for (const el of candidates) {
+    el.focusIndicatorUnverified = true;
+    if (!checkedBySelector.has(el.selector)) {
+      checkedBySelector.set(el.selector, el);
+    }
+  }
   logger.debug(
     `Confirming ${candidates.length} possible missing focus indicator(s) via screenshot diff`,
   );
@@ -1451,7 +1458,7 @@ async function confirmMissingFocusIndicators(
   await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
   await page.waitForTimeout(PENDING_HANDLER_SETTLE_MS);
 
-  for (const el of candidates) {
+  for (const el of checkedBySelector.values()) {
     throwIfAborted(signal, "crawl", url);
     try {
       if (!(await focusAndHold(page, el.selector, config.tabDelay))) continue;
@@ -1492,6 +1499,14 @@ async function confirmMissingFocusIndicators(
         `Focus indicator pixel confirmation failed for ${el.selector}`,
       );
     }
+
+    for (const el of candidates) {
+      const checked = checkedBySelector.get(el.selector);
+      if (!checked || checked === el) continue;
+      el.focusIndicatorUnverified = checked.focusIndicatorUnverified;
+      el.focusIndicatorPixelConfirmed = checked.focusIndicatorPixelConfirmed;
+      el.focusIndicatorLowContrast = checked.focusIndicatorLowContrast;
+    }
   }
 }
 
@@ -1502,8 +1517,7 @@ async function confirmMissingFocusIndicators(
  * `probeFocusedElementPresence`). A visible element is never obscured and a
  * hidden one always is, whatever the covering mechanism. When pixels cannot
  * decide (the element paints nothing of its own, or a capture failed) the
- * style-based answer stands. Suspected violations are probed first so the cap
- * never leaves a flagged element unconfirmed.
+ * style-based answer stands. Suspected violations are probed first.
  */
 async function confirmObscuration(
   page: Page,
@@ -1520,10 +1534,17 @@ async function confirmObscuration(
     );
   if (ordered.length === 0) return;
 
+  const probeKey = (el: FocusedElement) =>
+    `${el.selector}@${el.scrollPosition?.x ?? ""},${el.scrollPosition?.y ?? ""}`;
+  const probed = new Map<string, FocusedElement>();
+  for (const el of ordered) {
+    if (!probed.has(probeKey(el))) probed.set(probeKey(el), el);
+  }
+
   await page.evaluate(SETTLE_MOTION_SCRIPT).catch(() => undefined);
   await page.waitForTimeout(PENDING_HANDLER_SETTLE_MS);
 
-  for (const el of ordered) {
+  for (const el of probed.values()) {
     throwIfAborted(signal, "crawl", url);
     try {
       if (
@@ -1541,6 +1562,13 @@ async function confirmObscuration(
     } catch {
       throwIfAborted(signal, "crawl", url);
       logger.debug(`Obscuration probe failed for ${el.selector}`);
+    }
+  }
+
+  for (const el of ordered) {
+    const representative = probed.get(probeKey(el));
+    if (representative && representative !== el) {
+      el.isObscured = representative.isObscured;
     }
   }
 }

@@ -51,7 +51,7 @@ describe("MissingFocusIndicatorRule", () => {
     expect(result.violations[0].elements[0].selector).toBe("#kendo");
   });
 
-  it("does not report an element as an error when the pixel limit left it unchecked", async () => {
+  it("does not report an element as an error when pixel confirmation fails", async () => {
     const result = await rule.evaluate(
       makeCrawlResult({
         focusSequence: [
@@ -67,7 +67,39 @@ describe("MissingFocusIndicatorRule", () => {
 
     expect(result.violations.every((v) => v.severity === "warning")).toBe(true);
     expect(result.violations).toHaveLength(1);
+    expect(result.violations[0].message).toContain(
+      "focus would not stay on the element, or the capture failed",
+    );
   });
+
+  it.each([
+    ["missing", { focusIndicatorPixelConfirmed: false }, "error"],
+    ["low contrast", { focusIndicatorLowContrast: true }, "warning"],
+    ["unverified", { focusIndicatorUnverified: true }, "warning"],
+  ] as const)(
+    "reports repeated %s elements once while updating every focus entry",
+    async (_name, flags, severity) => {
+      const focusSequence = [1, 2].map((tabIndex) =>
+        makeFocusedElement({
+          selector: "#repeated",
+          tabIndex,
+          focusedStyleSnapshot: makeFocusStyleSnapshot(),
+          unfocusedStyleSnapshot: makeFocusStyleSnapshot(),
+          ...flags,
+        }),
+      );
+      const result = await rule.evaluate(makeCrawlResult({ focusSequence }));
+
+      expect(result.violations).toHaveLength(1);
+      expect(result.violations[0].severity).toBe(severity);
+      expect(result.violations[0].elements).toHaveLength(1);
+      expect(result.violations[0].elements[0].tabPosition).toBe(1);
+      expect(focusSequence.map((el) => el.hasFocusIndicator)).toEqual([
+        false,
+        false,
+      ]);
+    },
+  );
 
   it("ignores an element that is already reported as covered", async () => {
     const result = await rule.evaluate(

@@ -122,6 +122,29 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
   });
 
   describe("pixel passes see the page as Tab did", () => {
+    it("copies pixel confirmation to repeated focus stops and reports them once", async () => {
+      const report = await run("indicator-repeated-trap");
+      const repeated = report.focusSequence.filter(
+        (el) => el.selector === "#trapped",
+      );
+      expect(repeated.length).toBeGreaterThan(1);
+      expect(
+        repeated.map((el) => [
+          el.focusIndicatorUnverified,
+          el.focusIndicatorPixelConfirmed,
+          el.focusIndicatorLowContrast,
+        ]),
+      ).toEqual(repeated.map(() => [false, false, false]));
+      const rule = report.rules.find(
+        (r) => r.ruleId === "missing-focus-indicator",
+      )!;
+      expect(
+        rule.violations
+          .flatMap((violation) => violation.elements)
+          .filter((element) => element.selector === "#trapped"),
+      ).toHaveLength(1);
+    });
+
     it("lists every link hidden under a fixed footer and does not double report them", async () => {
       const report = await run("scroll-fixed-footer-links", false, 60);
       const obscured = report.rules.find(
