@@ -84,6 +84,7 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     it.each([
       ["composite-shadow-open", "passed"],
       ["composite-shadow-closed", "passed"],
+      ["composite-shadow-many", "passed"],
       ["composite-date", "passed"],
       ["composite-time", "passed"],
       ["composite-datetime-local", "passed"],
@@ -95,6 +96,28 @@ describe("Integration: rule behaviour on small HTML fixtures", () => {
     ])("%s -> %s", async (name, expected) => {
       const report = await run(name, false, 40);
       expect(status(report, "keyboard-trap")).toBe(expected);
+    });
+
+    it.each(["composite-shadow-open", "composite-date", "composite-video"])(
+      "records %s as one stop and reaches what follows it",
+      async (name) => {
+        const report = await run(name, false, 40);
+        const selectors = (report.focusSequence ?? []).map((f) => f.selector);
+        expect(new Set(selectors).size).toBe(selectors.length);
+        expect(status(report, "unreachable-elements")).toBe("passed");
+      },
+    );
+
+    it("does not judge a shadow host's focus indicator", async () => {
+      const report = await run("composite-shadow-many", false, 40);
+      expect(status(report, "missing-focus-indicator")).toBe("passed");
+      expect(status(report, "unreachable-elements")).toBe("passed");
+    });
+
+    it("reports a single-element trap within ten presses", async () => {
+      const report = await run("first-control-trap", false, 10);
+      const rule = report.rules.find((r) => r.ruleId === "keyboard-trap")!;
+      expect(rule.violations.some((v) => v.severity === "error")).toBe(true);
     });
   });
 

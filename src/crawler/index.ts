@@ -836,12 +836,66 @@ function emitCrawlProgress(
 const EMPTY_PAGE_TAB_LIMIT = 5;
 
 /**
- * Consecutive presses landing on the same element before the crawl stops as
- * trapped. Native composite controls (date/time inputs, media controls) and
- * shadow hosts legitimately take several Tab stops while document.activeElement
- * stays the same element, so this must exceed their internal stop count.
+ * Consecutive presses stuck on the same element before the crawl stops as
+ * trapped. Presses that only move focus inside one element (see the Tab probe
+ * below) are not counted, so this can stay small.
  */
-const TRAP_REPEAT_LIMIT = 16;
+const TRAP_REPEAT_LIMIT = 3;
+
+/**
+ * Consecutive Tab presses that may move focus *inside* one element before the
+ * crawl stops believing it and treats the element as stuck. Native controls
+ * have at most a handful of inner stops; the bound only protects against a
+ * component that cycles focus internally without any observable signal.
+ */
+const INNER_STOP_LIMIT = 50;
+
+/**
+ * Lets the crawl tell "focus moved inside this element" from "focus is stuck
+ * on it". `document.activeElement` is identical in both cases: a shadow host,
+ * an `<input type="date">` or a `<video controls>` stays the active element
+ * while Tab walks through its inner parts. Capture-phase listeners on `window`
+ * record what the page cannot hide from the top-level document: whether the
+ * Tab keydown was cancelled, and whether anything lost focus. Neither happens
+ * when focus only moves between the inner parts of one element.
+ */
+const INSTALL_TAB_PROBE_SCRIPT = `(() => {
+  if (window.__keylensTabProbe) return;
+  const state = (window.__keylensTabProbe = { tab: null, focusOut: 0, last: null });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab') state.tab = e; }, true);
+  window.addEventListener('focusout', () => { state.focusOut++; }, true);
+})()`;
+
+/** Reports what the last Tab press did and resets the probe; null once the probe is gone (the page navigated). */
+const READ_TAB_PROBE_SCRIPT = `(() => {
+  const state = window.__keylensTabProbe;
+  if (!state) return null;
+  const active = document.activeElement;
+  const inShadow = !!(active && active.shadowRoot && active.shadowRoot.activeElement);
+  const reading = {
+    sameNode: state.last === active,
+    prevented: state.tab ? state.tab.defaultPrevented : false,
+    focusOut: state.focusOut,
+    // A custom element that is active without being focusable itself holds
+    // focus in a closed shadow root.
+    delegated: inShadow || !!(active && active.localName.includes('-') && !active.hasAttribute('tabindex')),
+  };
+  state.last = active;
+  state.tab = null;
+  state.focusOut = 0;
+  return reading;
+})()`;
+
+interface TabProbeReading {
+  /** The active element is the very node that was active after the previous press. */
+  sameNode: boolean;
+  /** The Tab keydown was cancelled by the page. */
+  prevented: boolean;
+  /** `focusout` events seen at the window during the press. */
+  focusOut: number;
+  /** Focus is on something inside the active element's shadow tree, not on the element itself. */
+  delegated: boolean;
+}
 
 async function crawlTabOrder(
   page: Page,
@@ -862,6 +916,7 @@ async function crawlTabOrder(
   let focusLeftSinceLastStop = false;
   let consecutiveNoFocus = 0;
   let consecutiveRepeats = 0;
+  let innerStops = 0;
   let focusStuck = false;
   let presses = 0;
   let lastStopWasNew = false;
@@ -870,6 +925,12 @@ async function crawlTabOrder(
 
   await resetSequentialFocus(page, tabDelay);
   await excludeIframesFromTabOrder(page);
+  try {
+    await page.evaluate(INSTALL_TAB_PROBE_SCRIPT);
+  } catch {
+    // Without the probe every repeat counts as stuck.
+    throwIfAborted(signal, "crawl", url);
+  }
 
   for (let i = 0; i < config.maxTabs; i++) {
     throwIfAborted(signal, "crawl", url);
@@ -906,6 +967,15 @@ async function crawlTabOrder(
     const elementInfo = (await page.evaluate(
       `(${GET_FOCUSED_ELEMENT_INFO_SCRIPT})()`,
     )) as FocusedElementInfo | null;
+    // Read on every press so the probe always compares against the previous one.
+    let tabProbe: TabProbeReading | null = null;
+    try {
+      tabProbe = (await page.evaluate(
+        READ_TAB_PROBE_SCRIPT,
+      )) as TabProbeReading | null;
+    } catch {
+      throwIfAborted(signal, "crawl", url);
+    }
 
     if (!elementInfo) {
       // Focus is on body or document — may indicate end of cycle
@@ -939,6 +1009,30 @@ async function crawlTabOrder(
       !focusLeftSinceLastStop;
     focusLeftSinceLastStop = false;
     consecutiveNoFocus = 0;
+    // Same element again, but the page did not cancel Tab and nothing lost
+    // focus: focus advanced to another part inside it (a date field's month,
+    // the next media control, the next button in a shadow tree). That is
+    // progress through one tab stop: not a repeat, and not a new stop either.
+    if (
+      repeatsPreviousStop &&
+      tabProbe !== null &&
+      tabProbe.sameNode &&
+      !tabProbe.prevented &&
+      tabProbe.focusOut === 0 &&
+      innerStops < INNER_STOP_LIMIT
+    ) {
+      innerStops++;
+      emitCrawlProgress(
+        onEvent,
+        eventStartedAt,
+        url,
+        i + 1,
+        config.maxTabs,
+        focusSequence.length,
+      );
+      continue;
+    }
+    if (!repeatsPreviousStop) innerStops = 0;
     consecutiveRepeats = repeatsPreviousStop ? consecutiveRepeats + 1 : 0;
     // Focus is stuck on one element; more presses only repeat the finding.
     if (consecutiveRepeats > TRAP_REPEAT_LIMIT) {
@@ -1067,15 +1161,21 @@ async function crawlTabOrder(
     // Capture a computed-style snapshot while the element is focused (always —
     // cheap style reads, no images). Diffed against the unfocused snapshot
     // below by the missing-focus-indicator rule.
+    // Not for a shadow host: focus is on something inside it, the host's own
+    // style says nothing about that element's indicator, and the inner
+    // element cannot be reached by selector. Without a snapshot the rule
+    // leaves the indicator unjudged instead of reporting the host.
     let focusedStyleSnapshot: FocusStyleSnapshot | undefined;
-    try {
-      focusedStyleSnapshot =
-        (await page.evaluate(
-          `(${GET_ACTIVE_ELEMENT_STYLE_SNAPSHOT_SCRIPT})()`,
-        )) ?? undefined;
-    } catch {
-      throwIfAborted(signal, "capture", url);
-      // Ignore style capture failures
+    if (!tabProbe?.delegated) {
+      try {
+        focusedStyleSnapshot =
+          (await page.evaluate(
+            `(${GET_ACTIVE_ELEMENT_STYLE_SNAPSHOT_SCRIPT})()`,
+          )) ?? undefined;
+      } catch {
+        throwIfAborted(signal, "capture", url);
+        // Ignore style capture failures
+      }
     }
 
     // The previous element just lost focus — re-locate it by selector (it's no

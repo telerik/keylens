@@ -49,6 +49,11 @@ into content Keylens can't inspect or report on — iframes are never recorded i
 focus sequence or interactive element list. Audit iframe documents as separate URLs
 and test shadow-root internals with component-specific automation.
 
+A shadow host, and a native control with several inner Tab stops (date and time
+inputs, media controls), is recorded as one stop in the focus sequence, however many
+presses it takes to pass through. While focus is inside a shadow root the host's focus
+indicator is not judged: the indicator belongs to an inner element Keylens cannot see.
+
 ## Cookie/consent auto-dismissal
 
 The prepare phase dismisses cookie/consent banners before the crawl using built-in CMP
@@ -172,10 +177,10 @@ aborts intentionally bound work. An incomplete Tab cycle may indicate
 a trap, a large page, unstable focus, or simply an insufficient limit. When the limit
 ends a crawl that was still finding new elements, the report sets
 `crawl.truncatedByLimit` and unvisited native controls are not called unreachable.
-The crawl also ends early after five Tab presses with nothing focusable, or after 16
-consecutive presses on the same element (a trap, reported once). A single-element trap
-is therefore only reported when `maxTabs` is at least 17, and a control with more than
-16 internal Tab stops would be misread as a trap. Skipped captures
+The crawl also ends early after five Tab presses with nothing focusable, or after four
+consecutive presses stuck on the same element (a trap, reported once). Presses that
+move focus inside one element are not counted, up to 50 in a row; a single shadow root
+with more internal Tab stops than that would be misread as a trap. Skipped captures
 reduce visual-rule coverage.
 
 A rule evaluator failure is reported separately from a violation, sets
