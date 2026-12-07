@@ -152,4 +152,56 @@ describe("FocusAfterInteractionRule", () => {
       ),
     ).rejects.toThrow("1 interaction case(s) could not be evaluated");
   });
+
+  it("warns, without an error, about controls whose write request was dropped", async () => {
+    const save = {
+      selector: "#save",
+      tagName: "button",
+      role: "button",
+      accessibleName: "Save",
+    };
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        interactionResults: [
+          makeInteractionResult({ status: "passed" }),
+          makeInteractionResult({
+            element: save,
+            action: "click",
+            status: "skipped",
+            reason: "write-blocked",
+          }),
+          makeInteractionResult({
+            element: save,
+            action: "enter",
+            status: "skipped",
+            reason: "write-blocked",
+          }),
+        ],
+      }),
+    );
+
+    expect(result.violations).toHaveLength(1);
+    expect(result.violations[0].severity).toBe("warning");
+    expect(result.violations[0].elements.map((e) => e.selector)).toEqual([
+      "#save",
+    ]);
+    expect(result.violations[0].message).toMatch(/was not tested/);
+  });
+
+  it("does not warn about cases skipped before the control was activated", async () => {
+    const result = await rule.evaluate(
+      makeCrawlResult({
+        interactionResults: [
+          makeInteractionResult({ status: "skipped", reason: "destructive" }),
+          makeInteractionResult({
+            status: "skipped",
+            reason: "navigation-blocked",
+          }),
+        ],
+      }),
+    );
+
+    expect(result.passed).toBe(true);
+    expect(result.violations).toHaveLength(0);
+  });
 });

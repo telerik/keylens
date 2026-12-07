@@ -134,8 +134,12 @@ Safeguards are heuristic. The word list is English-only and cannot recognize eve
 destructive, financial, privacy-sensitive, or irreversible action. Dropping writes is
 language-neutral and protects servers, but a control can still change what the page
 shows or stores locally (cookies, local storage); nothing is rolled back.
-Navigation-blocked cases are skipped, and reload isolation can differ from a real user
-session. Restrict `include` to known-safe controls and use disposable test data.
+A dropped `fetch` or XHR write sends the page down its failure path, so a case that
+would pass there is reported as skipped (`write-blocked`) and listed in a warning instead: what happens after a
+successful save is not tested unless `interactions.writes` is `"allow"`. A focus failure
+on that path is still reported. Requests that change state through GET are not
+recognised and go through. Navigation-blocked cases are skipped, and reload isolation
+can differ from a real user session. Restrict `include` to known-safe controls and use disposable test data.
 
 Detailed results distinguish `passed`, `failed`, `skipped`, and `error`. An interaction
 error makes `focus-after-interaction` a rule evaluation error only when no failed focus

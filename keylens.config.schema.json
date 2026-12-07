@@ -167,6 +167,7 @@
         },
         "isolation": { "enum": ["reload", "none"], "default": "reload" },
         "navigation": { "enum": ["block", "allow"], "default": "block" },
+        "writes": { "enum": ["block", "allow"], "default": "block" },
         "excludeDestructive": { "type": "boolean", "default": true }
       }
     },

@@ -35,7 +35,11 @@ describe("Integration: a default audit must not act on the page under test", () 
       }),
   );
 
-  async function run(fixture: string, interactions = false) {
+  async function run(
+    fixture: string,
+    interactions = false,
+    writes: "block" | "allow" = "block",
+  ) {
     current = fixture;
     hits = [];
     const report = await audit(`${base}/page.html`, {
@@ -44,7 +48,11 @@ describe("Integration: a default audit must not act on the page under test", () 
       maxTabs: 10,
       tabDelay: 20,
       waitAfterLoad: 50,
-      interactions: { ...DEFAULT_CONFIG.interactions, enabled: interactions },
+      interactions: {
+        ...DEFAULT_CONFIG.interactions,
+        enabled: interactions,
+        writes,
+      },
     });
     return { report, hits: [...hits] };
   }
@@ -74,5 +82,40 @@ describe("Integration: a default audit must not act on the page under test", () 
     const { report, hits } = await run("interaction-destructive-wording", true);
     expect(report.crawl.interactions?.attempted).toBeGreaterThan(0);
     expect(hits.filter((h) => h.startsWith("/beacon"))).toEqual([]);
+    // A dropped beacon changes nothing the page can see: the cases still count.
+    expect(report.crawl.interactions?.passed).toBeGreaterThan(0);
+  });
+
+  it("does not claim a pass when a dropped write decided what the page did", async () => {
+    const { report, hits } = await run("interaction-save-then-remove", true);
+    expect(hits.filter((h) => h.startsWith("/write"))).toEqual([]);
+    const save = report.interactionResults?.find(
+      (r) => r.element.selector === "#save",
+    );
+    expect(save?.status).toBe("skipped");
+    expect(save?.reason).toBe("write-blocked");
+    // The click happened, so the case counts as attempted, and the rule
+    // says the control was not tested instead of showing a clean pass.
+    expect(report.crawl.interactions?.attempted).toBeGreaterThan(0);
+    const rule = report.rules.find(
+      (r) => r.ruleId === "focus-after-interaction",
+    );
+    expect(rule?.violations.map((v) => v.severity)).toEqual(["warning"]);
+    expect(rule?.violations[0].elements.map((e) => e.selector)).toEqual([
+      "#save",
+    ]);
+  });
+
+  it("tests the success path when writes are allowed", async () => {
+    const { report, hits } = await run(
+      "interaction-save-then-remove",
+      true,
+      "allow",
+    );
+    expect(hits.filter((h) => h.startsWith("/write"))).toHaveLength(1);
+    const save = report.interactionResults?.find(
+      (r) => r.element.selector === "#save",
+    );
+    expect(save?.status).toBe("failed");
   });
 });

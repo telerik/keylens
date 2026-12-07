@@ -1619,14 +1619,20 @@ async function resetInteractionPage(
   await preparePage(page, config, signal, url);
 }
 
+/** Skipped, but only after the control was activated: the case used budget. */
+function wasActivated(result: InteractionResult): boolean {
+  return (
+    result.reason === "navigation-blocked" || result.reason === "write-blocked"
+  );
+}
+
 function summarizeInteractions(
   results: InteractionResult[],
 ): InteractionSummary {
   return {
     total: results.length,
     attempted: results.filter(
-      (result) =>
-        result.status !== "skipped" || result.reason === "navigation-blocked",
+      (result) => result.status !== "skipped" || wasActivated(result),
     ).length,
     passed: results.filter((result) => result.status === "passed").length,
     failed: results.filter((result) => result.status === "failed").length,
@@ -1651,8 +1657,7 @@ async function crawlInteractions(
   let completed = 0;
   const record = (result: InteractionResult) => {
     results.push(result);
-    const consumedBudget =
-      result.status !== "skipped" || result.reason === "navigation-blocked";
+    const consumedBudget = result.status !== "skipped" || wasActivated(result);
     if (consumedBudget) {
       completed++;
       onEvent?.({
@@ -1701,23 +1706,34 @@ async function crawlInteractions(
       attempted++;
 
       let navigationBlocked = false;
+      let writesBlocked = 0;
       const blockNavigation = async (route: Route) => {
-        // Whatever a control is called, nothing it triggers may change state
-        // on a server: scripted fetch/XHR/beacon writes are dropped.
-        if (!SAFE_REQUEST_METHODS.has(route.request().method())) {
-          await route.abort("blockedbyclient");
-          return;
-        }
+        const request = route.request();
+        // Navigation first, so a blocked form POST is still reported as a
+        // blocked navigation rather than as a dropped write.
         if (
           interactions.navigation === "block" &&
-          route.request().isNavigationRequest() &&
-          route.request().frame() === page.mainFrame()
+          request.isNavigationRequest() &&
+          request.frame() === page.mainFrame()
         ) {
           navigationBlocked = true;
           await route.abort("blockedbyclient");
-        } else {
-          await route.continue();
+          return;
         }
+        // Whatever a control is called, nothing it triggers may change state
+        // on a server: scripted fetch/XHR/beacon writes are dropped.
+        if (
+          interactions.writes !== "allow" &&
+          !SAFE_REQUEST_METHODS.has(request.method())
+        ) {
+          // A beacon is fire-and-forget: the page never sees its outcome, so
+          // dropping it changes nothing for the user. Any other write may
+          // decide what the page does next.
+          if (request.resourceType() !== "ping") writesBlocked++;
+          await route.abort("blockedbyclient");
+          return;
+        }
+        await route.continue();
       };
 
       try {
@@ -1900,6 +1916,20 @@ async function crawlInteractions(
             : focusAfter
               ? "unexpected-focus"
               : "focus-lost";
+        // The page saw its request fail (or is still waiting for it). A focus
+        // failure on that path is still a failure, but a pass says nothing
+        // about what happens when the request succeeds, so do not claim one.
+        if (writesBlocked > 0 && status === "passed") {
+          record({
+            ...base,
+            focusAfter,
+            status: "skipped",
+            reason: "write-blocked",
+            message: `${writesBlocked} state-changing request(s) sent after ${action} on ${element.selector} were dropped, so focus after they complete was not tested. Set interactions.writes to "allow" against disposable data to test it.`,
+            duration: Date.now() - startedAt,
+          });
+          continue;
+        }
         record({
           ...base,
           focusAfter,

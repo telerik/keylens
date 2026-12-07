@@ -88,6 +88,7 @@ or timeout limits.
     "actions": ["click"],
     "isolation": "reload",
     "navigation": "block",
+    "writes": "block",
     "excludeDestructive": true
   },
   "timeouts": {
@@ -170,17 +171,18 @@ not disable the crawl evidence used by other enabled rules.
 Interaction testing is disabled by default because it activates real controls. When
 enabled, these options bound which controls are tested and how each case is isolated:
 
-| Option               | Default     | Description                                                                                           |
-| -------------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
-| `enabled`            | `false`     | Enable post-activation focus checks.                                                                  |
-| `maxCases`           | `20`        | Maximum number of controls to activate. Set to `0` to skip cases while keeping the policy configured. |
-| `timeout`            | `2000`      | Timeout in milliseconds for each focus or activation operation.                                       |
-| `include`            | —           | Optional CSS selectors limiting testing to known-safe controls.                                       |
-| `exclude`            | —           | CSS selectors for controls that must not be activated.                                                |
-| `actions`            | `["click"]` | Actions to test: `click`, `enter`, and/or `space`.                                                    |
-| `isolation`          | `"reload"`  | Reload before each case (`"reload"`) or keep page state between cases (`"none"`).                     |
-| `navigation`         | `"block"`   | Block or allow top-level navigation triggered by an activation.                                       |
-| `excludeDestructive` | `true`      | Skip controls that look destructive, such as delete, remove, checkout, or payment actions.            |
+| Option               | Default     | Description                                                                                                                                                                                  |
+| -------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`            | `false`     | Enable post-activation focus checks.                                                                                                                                                         |
+| `maxCases`           | `20`        | Maximum number of controls to activate. Set to `0` to skip cases while keeping the policy configured.                                                                                        |
+| `timeout`            | `2000`      | Timeout in milliseconds for each focus or activation operation.                                                                                                                              |
+| `include`            | —           | Optional CSS selectors limiting testing to known-safe controls.                                                                                                                              |
+| `exclude`            | —           | CSS selectors for controls that must not be activated.                                                                                                                                       |
+| `actions`            | `["click"]` | Actions to test: `click`, `enter`, and/or `space`.                                                                                                                                           |
+| `isolation`          | `"reload"`  | Reload before each case (`"reload"`) or keep page state between cases (`"none"`).                                                                                                            |
+| `navigation`         | `"block"`   | Block or allow top-level navigation triggered by an activation.                                                                                                                              |
+| `writes`             | `"block"`   | Drop (`"block"`) or send (`"allow"`) state-changing requests triggered by an activation. A case that passes only after a dropped `fetch`/XHR write is reported as skipped (`write-blocked`). |
+| `excludeDestructive` | `true`      | Skip controls that look destructive, such as delete, remove, checkout, or payment actions.                                                                                                   |
 
 Prefer `include` for production or stateful pages. Inspect `interactionResults` and
 `crawl.interactions` in JSON output for the detailed outcome of each case.
@@ -273,6 +275,7 @@ retaining enforced safety limits; it does not mean unbounded or complete WCAG co
     "actions": ["click", "enter", "space"],
     "isolation": "reload",
     "navigation": "block",
+    "writes": "block",
     "excludeDestructive": true
   },
   "timeouts": {
