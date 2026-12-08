@@ -1499,14 +1499,15 @@ async function confirmMissingFocusIndicators(
         `Focus indicator pixel confirmation failed for ${el.selector}`,
       );
     }
+  }
 
-    for (const el of candidates) {
-      const checked = checkedBySelector.get(el.selector);
-      if (!checked || checked === el) continue;
-      el.focusIndicatorUnverified = checked.focusIndicatorUnverified;
-      el.focusIndicatorPixelConfirmed = checked.focusIndicatorPixelConfirmed;
-      el.focusIndicatorLowContrast = checked.focusIndicatorLowContrast;
-    }
+  // Stops that share a selector share the verdict of the one that was checked.
+  for (const el of candidates) {
+    const checked = checkedBySelector.get(el.selector);
+    if (!checked || checked === el) continue;
+    el.focusIndicatorUnverified = checked.focusIndicatorUnverified;
+    el.focusIndicatorPixelConfirmed = checked.focusIndicatorPixelConfirmed;
+    el.focusIndicatorLowContrast = checked.focusIndicatorLowContrast;
   }
 }
 

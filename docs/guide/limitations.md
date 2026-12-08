@@ -106,7 +106,7 @@ ring that animates in for 0.2s and then disappears because `fill-mode` is `none`
 therefore reported as present, although a keyboard user would see it vanish. Fixture:
 `tests/fixtures/rules/focus-ind-animation-no-fill-mode.html`.
 
-**Faint rings and the confirmation limit.** If the normal pixel comparison sees nothing,
+**Faint rings and unchecked elements.** If the normal pixel comparison sees nothing,
 a second comparison at a stricter threshold checks for a ring that is drawn but barely
 visible (for example a 2px ring at 8% opacity). A hit is reported as a low-contrast
 _warning_, not an error; rings fainter than about 8% are still reported as missing. The
