@@ -8,7 +8,7 @@ import {
 
 /** Escape pipe characters and newlines so they don't break markdown tables. */
 function esc(str: string): string {
-  return str.replace(/\|/g, "\\|").replace(/\n/g, " ");
+  return str.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
 }
 
 /** Truncate a string to `max` characters, appending an ellipsis if truncated. */
