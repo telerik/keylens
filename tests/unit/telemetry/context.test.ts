@@ -47,7 +47,7 @@ const report = makeAuditReport();
 
 function fakeFetch(): typeof fetch {
   return vi.fn(async (url: string | URL) => {
-    if (url.toString().includes("example.org")) {
+    if (url.toString() === "https://example.org/token") {
       return new Response(
         JSON.stringify({
           access_token: "fake-token",
@@ -125,7 +125,9 @@ describe("telemetry context (call-home)", () => {
 
     const tokenCalls = (
       global.fetch as ReturnType<typeof vi.fn>
-    ).mock.calls.filter((call) => call[0].toString().includes("example.org"));
+    ).mock.calls.filter(
+      (call) => call[0].toString() === "https://example.org/token",
+    );
     expect(tokenCalls).toHaveLength(1);
   });
 
