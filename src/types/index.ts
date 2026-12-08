@@ -472,8 +472,7 @@ export interface FocusedElement {
    * crawl). true = pixels differ (indicator confirmed present despite no
    * style diff — e.g. canvas-painted or portaled indicators); false =
    * pixels also show no change (confirmed missing); undefined = not run
-   * (a style diff already existed, or confirmation capture failed/was
-   * capped).
+   * (a style diff already existed, or the confirmation capture failed).
    */
   focusIndicatorPixelConfirmed?: boolean;
 
@@ -484,8 +483,9 @@ export interface FocusedElement {
   focusIndicatorLowContrast?: boolean;
 
   /**
-   * The screenshot confirmation limit left this element unchecked, so
-   * "no style change" could not be confirmed or refuted by pixels.
+   * The screenshot confirmation could not check this element (focus would not
+   * stay on it, or the capture failed), so "no style change" was neither
+   * confirmed nor refuted by pixels.
    */
   focusIndicatorUnverified?: boolean;
 
